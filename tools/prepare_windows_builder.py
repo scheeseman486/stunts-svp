@@ -169,8 +169,14 @@ def build_windows_helpers():
 
 def stage_compiler_dlls(python, project):
     assembler = subprocess.check_output([CC, '-print-prog-name=as'], text=True).strip()
-    tools = Path(assembler).resolve().parent
-    available = {path.name.casefold(): path for path in tools.glob('*.dll')}
+    search = subprocess.check_output([CC, '-print-search-dirs'], text=True)
+    libraries = next(line.split('=', 1)[1] for line in search.splitlines()
+                     if line.startswith('libraries: ='))
+    directories = [Path(assembler).resolve().parent, *map(Path, libraries.split(os.pathsep))]
+    available = {}
+    for directory in directories:
+        for path in directory.glob('*.dll'):
+            available.setdefault(path.name.casefold(), path)
     pending = [path for directory in (python, project) for path in directory.rglob('*')
                if path.suffix.lower() in ('.exe', '.dll', '.pyd')]
     added = set()
