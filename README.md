@@ -15,8 +15,9 @@ hardware is probably a little ways off. Because of that, I'm not comfortable say
 that this is truly a fully working port until it happens.
 
 Almost everything is implemented, with some nips and tucks. There's no rolling demo,
-the replay format has been trimmed to reduce simulation states and there's no arbitrary
-seeking.
+the replay format has been trimmed to reduce simulation states and as a result there's
+no arbitrary seeking, though you can flip through bookmarks spread around 30-60 seconds
+apart, with a maximum of 4 states per replay. A single 10 minute replay can be saved.
 
 The game has the original suite of tracks and cars, opponents and simulation model
 running at 20hz with framerate usually hitting somewhere in that ballpark, though
