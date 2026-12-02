@@ -14,8 +14,7 @@ that this is truly a fully working port until it happens.
 
 Almost everything is implemented, with some nips and tucks. There's no rolling demo,
 the replay format has been trimmed to reduce simulation states and there's no arbitrary
-seeking. Bug reports are welcome, though keep in mind the physics behaviour in Stunts
-1.1 is pretty wacky and bugged and that has been carried over.
+seeking.
 
 The game has the original suite of tracks and cars, opponents and simulation model
 running at 20hz with framerate usually hitting somewhere in that ballpark, though
@@ -25,8 +24,11 @@ tilemap, no genAI was used to create or transform graphics, though some tooling 
 used to assist in implementing them into the game and to assist in palette conversion.
 Probably a thin distinction, but I did spend a lot of time in GIMP.
 
+Bug reports are welcome, though keep in mind the physics behaviour in Stunts
+1.1 is pretty wacky and bugged and that has been carried over.
+
 This project is based off re-stunts, [third-party.md](third-party.md) contains
-attributions.
+attributions. 
 
 ## Why
 
