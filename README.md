@@ -6,7 +6,7 @@ coprocessor in the Mega Drive/Genesis version of Virtua Racing, to render the 3D
 track and cars (among other things). It has been tested to run in ares and Genesis
 Plus GX (the RetroArch core specifically) however it has not been tested with an FPGA
 implementation of the SVP, nor an actual SVP chip (testers wanted!). It isn't likely
-to work in most emulators, even those that can run Virtua Racing, as most emulators
+to work in most emulators, even those that can run Virtua Racing, as they
 only emulate a subset of the SVP's functionality.
 
 It uses 32KB of cartridge save RAM, which means if one were to create a cartridge
