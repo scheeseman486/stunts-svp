@@ -1,0 +1,285 @@
+# Editor-only view of the existing tile-pack image; same reserved ROM bytes.
+# Config F9E0: operation (0 save, 1 apply, 2 decode), count, dynamic tile base.
+# Persistent plan FA00..FBBF, counts E200..E47F, transient jobs E600..E9D3,
+# tile stage DC00..DFFF. No editor live cache is overwritten.
+org 0280
+editor_service:
+    ld st, 0020
+    ld ext7, 0000
+    ld ext6, f9e0
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    ld B[20], a
+    ld a, ext1
+    ld B[21], a
+    ld a, ext1
+    ld B[22], a
+    ld a, ext1
+    ld B[39], a
+    ld a, ext1
+    ld B[3a], a
+    ld r4, 20
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ed_save
+    cmpi 01
+    bra z=1, @ed_apply
+    cmpi 02
+    bra z=1, @ed_decode
+    bra always, @ed_error
+ed_save:
+    ld a, 0000
+    ld y, ee00
+    ld x, 0700
+    call always, @ed_copy
+    ld a, e200
+    ld y, f500
+    ld x, 0280
+    call always, @ed_copy
+    bra always, @ed_done
+ed_copy:
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld ext6, y
+    ld ext6, 0818
+    ld ext4, -
+ed_copy_word:
+    ld a, ext1
+    ld ext4, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ed_copy_word
+    ret
+ed_apply:
+    ld ext6, fa00
+    ld ext6, 0818
+    ld -, ext0
+    ld ext6, e600
+    ld ext6, 0818
+    ld ext4, -
+    ld a, 0010
+    ld B[26], a
+    ld a, 01c6
+    ld B[28], a
+    ld a, 001c
+    ld B[27], a
+    ld a, 0000
+    ld B[3b], a
+    call always, @ed_map_row
+    ld r4, 39
+    ld ext6, (r4)
+    ld r4, 3a
+    ld ext6, (r4)
+    ld -, ext0
+    ld a, 0003
+    ld B[26], a
+    ld a, 000e
+    ld B[27], a
+    ld a, 00d8
+    ld B[28], a
+    ld a, 001a
+    ld B[3b], a
+    call always, @ed_map_row
+    bra always, @ed_begin_refs
+ed_map_row:
+    ld r4, 28
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld ext6, a
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 27
+    ld x, (r4)
+ed_map_word:
+    ld a, ext1
+    ld ext4, a
+    ld a, ext0
+    ori a, 6000
+    ld ext2, a
+    ld ext4, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ed_map_word
+    ld r4, 3b
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ed_map_advance
+    ld x, a
+ed_skip_rom:
+    ld a, ext0
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ed_skip_rom
+ed_map_advance:
+    ld r4, 28
+    ld a, (r4)
+    addi 40
+    ld (r4), a
+    ld r4, 26
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ed_map_row
+    ret
+ed_begin_refs:
+    ld ext6, e600
+    ld ext6, 0818
+    ld -, ext1
+    ld x, 03d4
+    ld a, 0000
+    ld B[29], a
+ed_refs:
+    ld a, ext1
+    andi a, 07ff
+    ld r4, 22
+    sub a, (r4)
+    bra n=1, @ed_next_ref
+    cmpi a, 0280
+    bra n=0, @ed_next_ref
+    addi a, e200
+    ld B[30], a
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext0
+    ld a, ext0
+    ld B[31], a
+    ld r4, 29
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @ed_add_ref
+    ld r4, 31
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ed_error
+    subi 01
+    bra always, @ed_write_ref
+ed_add_ref:
+    ld r4, 31
+    ld a, (r4)
+    addi 01
+ed_write_ref:
+    ld B[31], a
+    ld r4, 30
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 31
+    ld ext4, (r4)
+ed_next_ref:
+    ld r4, 29
+    ld a, (r4)
+    eori a, 0001
+    ld (r4), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ed_refs
+    ld a, 08c6
+    ld B[28], a
+    ld a, 0010
+    ld B[26], a
+ed_zero_row:
+    ld r4, 28
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 001c
+ed_zero_word:
+    ld ext4, 0000
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ed_zero_word
+    ld r4, 28
+    ld a, (r4)
+    addi 40
+    ld (r4), a
+    ld r4, 26
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ed_zero_row
+    bra always, @ed_done
+ed_decode:
+    ld r4, 21
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ed_error
+    cmpi 41
+    bra n=0, @ed_error
+    ld ext6, e600
+    ld ext6, 0818
+    ld -, ext1
+    ld ext6, dc00
+    ld ext6, 0818
+    ld ext4, -
+ed_tile:
+    ld a, ext1
+    ld B[37], a
+    ld a, ext1
+    ld B[38], a
+    ld r4, 37
+    ld ext6, (r4)
+    ld r4, 38
+    ld ext6, (r4)
+    ld -, ext0
+    ld a, ext0
+    ld B[32], a
+    ld a, 0000
+    ld B[33], a
+    ld B[34], a
+    ld a, 0010
+    ld B[35], a
+ed_pixel_word:
+    ld r4, 32
+    ld a, (r4)
+    andi a, 8000
+    bra z=1, @ed_repeat
+    ld a, ext0
+    bra always, @ed_emit
+ed_repeat:
+    ld r4, 33
+    ld a, (r4)
+ed_emit:
+    ld B[36], a
+    ld ext4, a
+    ld r4, 34
+    ld a, (r4)
+    ld B[33], a
+    ld r4, 36
+    ld a, (r4)
+    ld B[34], a
+    ld r4, 32
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    ld (r4), a
+    ld r4, 35
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ed_pixel_word
+    ld r4, 21
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ed_tile
+    bra always, @ed_done
+ed_error:
+    ld ext6, f9e0
+    ld ext6, 0018
+    ld ext2, -
+    ld ext2, ffff
+ed_done:
+    ld st, 0000
+    ld ext7, 0000
+    bra always, 04a0

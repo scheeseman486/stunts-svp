@@ -1,0 +1,250 @@
+# Menu-only preparation helpers. Job stream remains on PM1 throughout.
+# Kind 9: bounded word codec; dest,count,ROM low,ROM mode,history words.
+# Optional immutable history is contiguous immediately before dest.
+org 3100
+menu_decode:
+    ld r4, 22
+    ld a, (r4+)
+    ld B[80], a
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld a, (r4+)
+    ld B[81], a
+    ld ext6, (r4+)
+    ld ext6, (r4+)
+    ld -, ext0
+    ld a, (r4)
+    ld B[82], a
+    ld x, a
+    ld r4, 80
+    ld a, (r4)
+    sub a, x
+    ld (r4), a
+menu_token:
+    ld a, ext0
+    ld y, a
+    andi a, 3fff
+    addi 01
+    ld B[83], a
+    ld x, a
+    ld r4, 81
+    ld a, (r4)
+    sub a, x
+    bra n=1, @menu_decode_error
+    ld (r4), a
+    ld a, y
+    andi a, c000
+    cmpi 00
+    bra z=1, @menu_literal
+    cmpi a, 4000
+    bra z=1, @menu_repeat
+    cmpi a, 8000
+    bra z=0, @menu_decode_error
+    ld a, ext0
+    cmpi 00
+    bra z=1, @menu_decode_error
+    bra n=1, @menu_decode_error
+    ld x, a
+    ld r4, 82
+    ld a, (r4)
+    sub a, x
+    bra n=1, @menu_decode_error
+    ld r4, 80
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld r4, 83
+    ld a, (r4)
+menu_copy:
+    ld ext4, ext2
+    subi 01
+    bra z=0, @menu_copy
+    bra always, @menu_token_next
+menu_literal:
+    ld a, x
+menu_literal_word:
+    ld ext4, ext0
+    subi 01
+    bra z=0, @menu_literal_word
+    bra always, @menu_token_next
+menu_repeat:
+    ld y, ext0
+    ld a, x
+menu_repeat_word:
+    ld ext4, y
+    subi 01
+    bra z=0, @menu_repeat_word
+menu_token_next:
+    ld r4, 82
+    ld a, (r4+)
+    add a, (r4)
+    ld B[82], a
+    ld r4, 81
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @menu_token
+    bra always, @ui_next
+menu_decode_error:
+    ld ext6, f9e3
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, ffff
+    bra always, @ui_next
+
+# Kind 11: remap the dynamic pattern bank and compare/save 4096 map words.
+# dest=new,count=common pattern count,stride=shadow,keep=plan,ink=bank delta.
+# Output F9E2 count; two-word records: first-word index, word count.
+# Only patterns below 0500 belong to dynamic caches; high static artwork
+# above the alternate-map/UI reservation must keep its physical address.
+org 3200
+menu_map_plan:
+    ld r4, 23
+    ld a, (r4)
+    ld B[89], a
+    ld r4, 26
+    ld a, (r4)
+    ld B[88], a
+    ld r4, 22
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext0
+    ld r4, 24
+    ld a, (r4+)
+    ld B[80], a
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld a, (r4)
+    ld B[81], a
+    ld a, 0000
+    ld B[82], a
+    ld B[83], a
+menu_map_row:
+    ld a, ffff
+    ld B[84], a
+    ld a, 0000
+    ld B[85], a
+    ld B[86], a
+    ld r4, 80
+    ld a, (r4)
+    ld r5, 82
+    add a, (r5)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+menu_map_word:
+    ld a, ext0
+    ld y, a
+    ld x, ext2
+    andi a, 07ff
+    cmpi a, 0500
+    bra n=0, @menu_map_common
+    ld r4, 89
+    cmp a, (r4)
+    bra n=1, @menu_map_common
+    ld a, y
+    ld r4, 88
+    add a, (r4)
+    ld y, a
+menu_map_common:
+    ld a, y
+    ld ext4, a
+    cmp a, x
+    bra z=1, @menu_map_same
+    ld r4, 84
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=0, @menu_map_last
+    ld r4, 86
+    ld a, (r4)
+    ld B[84], a
+menu_map_last:
+    ld r4, 86
+    ld a, (r4)
+    ld B[85], a
+menu_map_same:
+    ld r4, 86
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 40
+    bra z=0, @menu_map_word
+    ld r4, 84
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=1, @menu_map_next
+    ld y, a
+    ld r4, 82
+    add a, (r4)
+    ld B[87], a
+    ld r4, 81
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 87
+    ld ext4, (r4)
+    ld r4, 85
+    ld a, (r4)
+    sub a, y
+    addi 01
+    ld ext4, a
+    ld r4, 81
+    ld a, (r4)
+    addi 02
+    ld (r4), a
+    ld r4, 83
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+menu_map_next:
+    ld r4, 82
+    ld a, (r4)
+    addi 40
+    ld (r4), a
+    cmpi a, 1000
+    bra z=0, @menu_map_row
+    ld ext6, f9e2
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 83
+    ld ext4, (r4)
+    bra always, @ui_next
+# Kind 13: write eight contiguous face columns as native eight-word records.
+org 3300
+menu_face_columns:
+    ld r4, 22
+    ld a, (r4+)
+    ld B[80], a
+    ld a, (r4+)
+    ld B[81], a
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext2
+    ld a, 0008
+    ld B[82], a
+menu_face_column:
+    ld r4, 80
+    ld ext6, (r4)
+    ld ext6, 2018
+    ld ext4, -
+    ld r4, 81
+    ld a, (r4)
+menu_face_word:
+    ld ext4, ext2
+    subi 01
+    bra z=0, @menu_face_word
+    ld r4, 80
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 82
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @menu_face_column
+    bra always, @ui_next
+
+menu_prepare_end:
+    dw 0000

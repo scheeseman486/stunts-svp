@@ -1,0 +1,200 @@
+# Matrix setup evaluator. Programs preserve each source Q14 truncation.
+org 0000
+matrix_next:
+    ld ext7, 0000
+    ld r4, f1
+    ld a, (r4)
+    addi 0a
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld r4, 10
+    ld x, 000a
+inputs:
+    ld (r4+), ext1
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @inputs
+    ld a, 0000
+    ld B[02], a
+    ld a, 4000
+    ld B[03], a
+    ld a, 0100
+    ld B[04], a
+    ld a, @common_program
+program:
+    ld r0, 00
+    ld (r0), a
+next:
+    ld a, ((r0))
+    ld stack, a
+    ld a, ((r0))
+    ld r4, a
+    ld a, ((r0))
+    ld r5, a
+    ld a, ((r0))
+    ld r6, a
+    ret
+op_move:
+    ld a, (r5)
+    bra always, @save
+op_neg:
+    ld ext7, 0000
+    ld a, (r5)
+    mod always, neg
+    bra always, @save
+op_add:
+    ld a, (r5)
+    add a, (r6)
+    bra always, @save
+op_subtract:
+    ld a, (r5)
+    sub a, (r6)
+    bra always, @save
+op_cos:
+    ld a, (r5)
+    addi a, 0100
+    bra always, @lookup
+op_sin:
+    ld a, (r5)
+lookup:
+    andi a, 03ff
+    addi a, e000
+    ld a, (a)
+    bra always, @save
+op_multiply:
+    ld x, (r5)
+    ld y, (r6)
+    ld a, p
+    mod always, shl
+    bra always, @save
+op_dot2_negative_first:
+    ld x, (r5+)
+    ld y, (r6+)
+    ld a, p
+    mod always, neg
+    bra always, @dot2_second
+op_dot2:
+    ld x, (r5+)
+    ld y, (r6+)
+    ld a, p
+dot2_second:
+    ld x, (r5)
+    ld y, (r6)
+    add a, p
+    mod always, shl
+    bra always, @save
+op_dot3:
+    ld x, (r5+)
+    ld y, (r6+)
+    ld a, p
+    ld -, (r6+)
+    ld -, (r6+)
+    ld x, (r5+)
+    ld y, (r6+)
+    add a, p
+    ld -, (r6+)
+    ld -, (r6+)
+    ld x, (r5)
+    ld y, (r6)
+    add a, p
+    mod always, shl
+    bra always, @save
+op_scale:
+    ld x, (r5)
+    ld y, (r6)
+    ld a, p
+    mod always, shr
+    ld B[e0], a
+    ld r6, e1
+    ld (r6), ext7
+    # Product / 256, truncate toward zero as in the original C path.
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld B[e2], a
+    ld r5, e0
+    ld a, (r5)
+    cmpi 00
+    bra n=0, @scale_result
+    ld r5, e1
+    ld a, (r5)
+    andi ff
+    bra z=1, @scale_result
+    ld r5, e2
+    ld a, (r5)
+    addi 01
+    bra always, @save
+scale_result:
+    ld r5, e2
+    ld a, (r5)
+save:
+    ld (r4), a
+    bra always, @next
+op_choose:
+    ld ext7, 0000
+    ld r4, 14
+    ld a, (r4+)
+    or a, (r4)
+    cmpi 00
+    bra z=0, @general
+    ld a, @flat_program
+    bra always, @program
+general:
+    ld a, @general_program
+    bra always, @program
+op_tail:
+    ld a, @translation_program
+    bra always, @program
+op_scale_choose:
+    ld ext7, 0000
+    ld r4, 16
+    ld a, (r4)
+    cmpi a, 0100
+    bra z=1, @op_roll_choose
+    ld a, @scale_program
+    bra always, @program
+op_roll_choose:
+    ld r4, 19
+    ld a, (r4)
+    andi a, 03ff
+    bra z=1, @op_store
+    ld a, @roll_program
+    bra always, @program
+op_store:
+    ld ext7, 0000
+    ld r4, f1
+    ld a, (r4)
+    addi 14
+    ld ext6, a
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 80
+    ld x, 000c
+store_word:
+    ld a, (r4+)
+    ld ext2, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @store_word
+    ld r4, f1
+    ld a, (r4)
+    addi 30
+    ld (r4), a
+    ld r4, f2
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @matrix_next
+    bra always, 04a0
+
+matrix_end:
+    dw 0000

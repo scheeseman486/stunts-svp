@@ -1,0 +1,26 @@
+{
+  "repositories": {
+    "restunts": {
+      "url": "https://github.com/4d-stunts/restunts.git",
+      "commit": "5c38f258f482e7d28f1ccce73da8992dccbbee89"
+    },
+    "restunts-bb11": {
+      "url": "https://github.com/CommonLoon102/restunts-bb11.git",
+      "commit": "a6df00b9fc0c9b24ea5330ab301a183099c018ce"
+    },
+    "svpdev": {
+      "url": "https://github.com/jdesiloniz/svpdev.git",
+      "commit": "043ea7211d2dc416eaf6d826b448f06802f8158a"
+    },
+    "stunpack": {
+      "url": "https://github.com/dstien/stunpack.git",
+      "commit": "ee616c4b3bfa122d44f56782121b6dabe9504ecb"
+    }
+  },
+  "toolchain": {
+    "url": "https://newos.org/toolchains/m68k-elf-7.1.0-Linux-x86_64.tar.xz",
+    "sha256": "c92a87fda371e43343f3c5228acb214bcb8a19eb72d915eaf1ac3e6ad71dc889",
+    "directory": "m68k-elf-7.1.0-Linux-x86_64",
+    "license": "GNU GCC/binutils; GCC runtime exception applies to target helpers"
+  }
+}

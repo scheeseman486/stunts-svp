@@ -1,0 +1,67 @@
+--- src/game.c
++++ cockpit/src/game.c
+@@ -8,6 +8,9 @@
+ #include "play_camera.h"
+ #include "audio.h"
+ #include "platform_debug.h"
++#ifdef PLAY_COCKPIT
++#include "cockpit.h"
++#endif
+ #ifndef FRAME_SEQUENCE_START
+ #define FRAME_SEQUENCE_START 1
+ #endif
+@@ -71,6 +74,9 @@
+         for (;;) {
+         }
+     }
++#ifdef PLAY_COCKPIT
++    cockpit_frame_viewport();
++#endif
+     stack_monitor_check();
+ #ifdef PIPELINE_PREPARE
+     META[0] = prepared ? prepared_tick : simulation_frame();
+@@ -102,6 +108,9 @@
+         for (;;) {
+         }
+     }
++#ifdef PLAY_COCKPIT
++    cockpit_capture();
++#endif
+     META[13] = svp_frame_finish(seq, META[2], stats.commands, stats.horizon);
+     MARK(11);
+     raster_background = stats.background;
+@@ -278,6 +287,34 @@
+     RESULT = 0x504c4159;
+     for (;;) {
+         sample_controls(0);
++#ifdef PLAY_COCKPIT
++        if(cockpit_layout_changed() && !(pressed & PAD_START)) {
++            /* Complete both old owners before changing any descriptor, maps
++               or palettes. Loading pauses the clock rather than catching up
++               the simulation for time spent decoding or waiting for DMA. */
++            raster_drain();video_drain();
++            u32 elapsed=refresh_count()-epoch;
++#ifdef PLAY_AUDIO
++            audio_mute();
++#endif
++            __asm__ volatile("move.w #0x2700,%%sr" ::: "memory","cc");
++            cockpit_reload();
++            menu_pipeline_start();
++            epoch=refresh_count()-elapsed;
++#ifdef PLAY_AUDIO
++            reset_audio();
++#endif
++#ifdef PIPELINE_PREPARE
++            prepared=0;
++#endif
++            previous=pad_read(); /* Retain pending gear/button edges across the pause. */
++            /* video_init selects scroll bank zero. The first submission must
++               own bank one even when this reload follows an even sequence. */
++            seq=seq>=4093?1:((seq&1)?seq+2:seq+1);
++            draw(seq);
++            continue;
++        }
++#endif
+         if (pressed & PAD_START) {
+             raster_drain();
+             video_drain();

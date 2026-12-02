@@ -1,0 +1,77 @@
+# Private test caller for near clipping and viewport clipping. Input records:
+# flags, ax,ay,az,bx,by,bz,cx,cy,cz. Output fixed 18 words/class,count,8 XYs.
+org b400
+    ld st, 0020
+    ld ext6, f800
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    ld B[f0], a
+    ld ext6, 0000
+    ld ext6, 0818
+    ld -, ext1
+    ld ext6, 8000
+    ld ext6, 0818
+    ld ext3, -
+near_case:
+    ld a, ext1
+    ld B[41], a
+    ld r0, 80
+    ld x, 0009
+near_input:
+    ld (r0+), ext1
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @near_input
+    call always, b500
+    ld r4, 4a
+    ld a, (r4)
+    cmpi 01
+    bra z=0, @near_empty
+    call always, b000
+    ld r4, 4f
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @near_output
+    ld a, 0003
+    ld B[4a], a
+near_empty:
+    ld a, 0000
+    ld B[4f], a
+near_output:
+    ld r4, 4a
+    ld a, (r4)
+    ld ext3, a
+    ld r4, 4f
+    ld a, (r4)
+    ld ext3, a
+    mod always, shl
+    ld x, a
+    ld r0, 40
+    ld a, 0010
+    ld B[f1], a
+near_coordinate:
+    ld a, x
+    cmpi 00
+    bra z=1, @near_zero
+    ld a, (r0+)
+    ld ext3, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra always, @near_written
+near_zero:
+    ld ext3, 0000
+near_written:
+    ld r4, f1
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @near_coordinate
+    ld r4, f0
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @near_case
+    bra always, 04a0

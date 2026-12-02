@@ -1,0 +1,23 @@
+# Private numerical diagnostic dispatcher; not part of the game cartridge.
+org 0400
+    ld st, 0000
+    ld ext7, 0000
+    ld ext3, b007
+    bra always, 0420
+org 0420
+wait:
+    ld st, 0000
+    ld ext7, 0000
+    ld a, ext0
+    andi 02
+    bra z=1, @wait
+    ld a, ext3
+    ld B[00], a
+    bra always, b400
+org 04a0
+    ld st, 0000
+    ld ext7, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld ext3, a
+    bra always, 0420

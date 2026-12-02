@@ -1,0 +1,578 @@
+# IRAM matrix/projection overlay.
+org 0000
+transform:
+    ld ext6, f800
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld r4, 10
+    ld x, 0011
+config:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @config
+    ld r4, 11
+    ld a, (r4+)
+    ld ext6, a
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+    ld r4, 14
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext2, -
+vertex:
+    ld r0, 00
+    ld a, ext1
+    ld (r0+), a
+    ld a, ext1
+    ld (r0+), a
+    ld a, ext1
+    ld (r0), a
+    ld r4, 15
+    ld r5, 1e
+    ld r6, 30
+    ld r0, 00
+    mld (r4+), (r0+)
+    mpya (r4+), (r0+)
+    mpya (r4+), (r0+)
+    add a, p
+    mod always, shl
+    add a, (r5+)
+    ld (r6+), a
+    ld ext2, a
+    ld r0, 00
+    mld (r4+), (r0+)
+    mpya (r4+), (r0+)
+    mpya (r4+), (r0+)
+    add a, p
+    mod always, shl
+    add a, (r5+)
+    ld (r6+), a
+    ld ext2, a
+    ld r0, 00
+    mld (r4+), (r0+)
+    mpya (r4+), (r0+)
+    mpya (r4+), (r0+)
+    add a, p
+    mod always, shl
+    add a, (r5+)
+    ld (r6+), a
+    ld ext2, a
+    ld ext7, 0000
+    ld r4, 32
+    ld a, (r4)
+    cmpi a, 0040
+    bra n=1, @vertex_near
+    cmpi a, 2000
+    bra n=0, @vertex_far
+    ld r4, 30
+    ld a, (r4+)
+    cmpi a, e001
+    bra n=1, @vertex_domain
+    cmpi a, 2000
+    bra n=0, @vertex_domain
+    ld a, (r4+)
+    cmpi a, e001
+    bra n=1, @vertex_domain
+    cmpi a, 2000
+    bra n=0, @vertex_domain
+    ld a, (r4)
+    addi a, 8000
+    ld y, (a)
+    ld r4, 30
+    ld x, (r4+)
+    ld a, p
+    mod always, shl
+    mod always, shl
+    call always, b300
+    addi 80
+    ld ext2, a
+    ld B[33], a
+    ld x, (r4)
+    ld a, p
+    mod always, shl
+    mod always, shl
+    call always, b300
+    ld x, a
+    ld a, 0050
+    sub a, x
+    ld ext2, a
+    ld B[34], a
+    ld ext7, 0000
+    ld a, 0000
+    ld B[35], a
+    ld r4, 33
+    ld a, (r4)
+    cmpi a, 0000
+    bra n=0, @clip_not_left
+    ld r4, 35
+    ld a, (r4)
+    ori 01
+    ld (r4), a
+clip_not_left:
+    ld r4, 33
+    ld a, (r4)
+    cmpi a, 0101
+    bra n=1, @clip_not_right
+    ld r4, 35
+    ld a, (r4)
+    ori 02
+    ld (r4), a
+clip_not_right:
+    ld r4, 34
+    ld a, (r4)
+    cmpi a, 0000
+    bra n=0, @clip_not_top
+    ld r4, 35
+    ld a, (r4)
+    ori 04
+    ld (r4), a
+clip_not_top:
+    ld r4, 34
+    ld a, (r4)
+    cmpi a, 00a1
+    bra n=1, @clip_not_bottom
+    ld r4, 35
+    ld a, (r4)
+    ori 08
+    ld (r4), a
+clip_not_bottom:
+    ld r4, 35
+    ld a, (r4)
+    ld ext2, a
+    bra always, @vertexdone
+vertex_near:
+    ld x, 0010
+    bra always, @vertex_invalid
+vertex_far:
+    ld x, 0020
+    bra always, @vertex_invalid
+vertex_domain:
+    ld x, 0040
+vertex_invalid:
+    ld ext2, 8000
+    ld ext2, 8000
+    ld ext2, x
+vertexdone:
+    ld ext7, 0000
+    ld r4, 13
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @vertex
+    bra always, 04a0
+
+# Fully visible triangle path. Clipping and non-triangles are returned as indices.
+org 0100
+faces:
+    ld ext6, f800
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld r4, 10
+    ld x, 000c
+face_config:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @face_config
+    ld r4, 11
+    ld a, (r4+)
+    ld ext6, a
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+    ld r4, 15
+    ld a, (r4+)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext3, -
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 18
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 20
+    ld x, 0008
+face_clear:
+    ld a, 0000
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @face_clear
+face:
+    ld r4, 40
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4), a
+    ld a, ext1
+    ld B[4e], a
+    ld a, ext1
+    ld B[1c], a
+    ld r4, 40
+    ld a, (r4)
+    cmpi 0c
+    bra z=1, @wheel_face
+    cmpi 03
+    bra z=0, @fallback
+    ld a, 0000
+    ld B[46], a
+    ld B[48], a
+    ld a, ffff
+    ld B[47], a
+    ld a, 0003
+    ld B[49], a
+    ld r5, 43
+    ld r6, 60
+    ld r0, 80
+face_vertex:
+    ld a, (r5+)
+    ld r4, 14
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld (r0+), ext2
+    ld (r0+), ext2
+    ld (r0+), ext2
+    ld a, ext2
+    ld (r6+), a
+    ld a, ext2
+    ld (r6+), a
+    ld a, ext2
+    ld x, a
+    ld r4, 46
+    or a, (r4)
+    ld (r4), a
+    ld a, x
+    ld r4, 47
+    and a, (r4)
+    ld (r4), a
+    ld r4, 49
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @face_vertex
+    ld r4, 46
+    ld a, (r4)
+    andi 40
+    bra z=0, @face_error
+    ld r4, 47
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @reject
+    ld r4, 46
+    ld a, (r4)
+    andi 20
+    bra z=0, @reject
+    ld r4, 46
+    ld a, (r4)
+    andi 10
+    bra z=0, @near_triangle
+    ld r4, 41
+    ld a, (r4)
+    andi 01
+    bra z=0, @accept
+    ld r4, 62
+    ld a, (r4)
+    ld r4, 60
+    sub a, (r4)
+    ld x, a
+    ld r4, 65
+    ld a, (r4)
+    ld r4, 61
+    sub a, (r4)
+    ld y, a
+    ld a, p
+    ld B[4a], a
+    ld x, ext7
+    ld a, x
+    ld B[4b], a
+    ld r4, 64
+    ld a, (r4)
+    ld r4, 60
+    sub a, (r4)
+    ld x, a
+    ld r4, 63
+    ld a, (r4)
+    ld r4, 61
+    sub a, (r4)
+    ld y, a
+    ld r4, 4a
+    ld a, (r4+)
+    ld ext7, (r4)
+    sub a, p
+    bra n=1, @backface
+    bra z=1, @backface
+    bra always, @accept
+near_triangle:
+    call always, b500
+    ld r4, 4a
+    ld a, (r4)
+    cmpi 02
+    bra z=1, @fallback
+    cmpi 03
+    bra z=1, @reject
+    cmpi 00
+    bra z=1, @backface
+    ld a, 000f
+    ld B[46], a
+    bra always, @polygon_ready
+accept:
+    ld ext7, 0000
+    ld r4, 60
+    ld r0, 40
+    ld x, 0006
+copy_polygon:
+    ld a, (r4+)
+    ld (r0+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @copy_polygon
+    ld a, 0003
+    ld B[4f], a
+polygon_ready:
+    ld r4, 46
+    ld a, (r4)
+    andi 0f
+    cmpi 00
+    call z=0, b000
+    ld r4, 4f
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @reject
+    cmpi 03
+    bra n=1, @fallback
+    ld x, a
+    mod always, shl
+    addi 03
+    ld B[4b], a
+    ld r4, 25
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld a, 00a0
+    ld B[4c], a
+    ld a, 0000
+    ld B[4d], a
+    ld r0, 41
+extent:
+    ld a, (r0)
+    ld r4, 4c
+    cmp a, (r4)
+    bra n=0, @not_min
+    ld (r4), a
+not_min:
+    ld a, (r0)
+    ld r4, 4d
+    cmp a, (r4)
+    bra n=1, @not_max
+    ld (r4), a
+not_max:
+    ld a, r0
+    addi 02
+    ld r0, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @extent
+    ld r4, 4d
+    ld a, (r4)
+    ld r4, 4c
+    sub a, (r4)
+    ld B[49], a
+    bra z=0, @has_extent
+    ld a, 0000
+    ld B[4b], a
+has_extent:
+    ld r4, 15
+    ld a, (r4)
+    ld r4, 4b
+    add a, (r4)
+    ld r4, 1a
+    cmp a, (r4)
+    bra n=1, @command_fits
+    bra z=0, @face_error
+command_fits:
+    ld r4, 16
+    ld a, (r4)
+    addi 05
+    ld r4, 19
+    cmp a, (r4)
+    bra n=1, @record_fits
+    bra z=0, @face_error
+record_fits:
+    ld r4, 4b
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @emit_record
+    ld r4, 41
+    ld a, (r4)
+    andi 04
+    bra z=1, @solid_fill
+    ld ext3, 0004
+    bra always, @fill_header
+solid_fill:
+    ld ext3, 0002
+fill_header:
+    ld r4, 4f
+    ld a, (r4)
+    ld ext3, a
+    ld r4, 42
+    ld a, (r4)
+    ld ext3, a
+    ld r4, 4f
+    ld a, (r4)
+    mod always, shl
+    ld x, a
+    ld r0, 40
+emit_polygon:
+    ld a, (r0+)
+    ld ext3, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @emit_polygon
+emit_record:
+    ld r4, 4e
+    ld a, (r4)
+    ld r4, 14
+    add a, (r4)
+    addi 02
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext2
+    ld a, ext2
+record_depth:
+    ld ext4, a
+    ld r4, 17
+    ld a, (r4)
+    ld r4, 20
+    add a, (r4)
+    ld ext4, a
+    ld r4, 15
+    ld a, (r4)
+    ld ext4, a
+    ld r5, 4b
+    add a, (r5)
+    ld (r4), a
+    ld r4, 1b
+    ld a, (r4)
+    andi 01
+    bra z=1, @record_sorted
+    ld a, 8000
+record_sorted:
+    or a, (r5)
+    ld ext4, a
+    ld r4, 1c
+    ld a, (r4)
+    ld ext4, a
+    ld r4, 16
+    ld a, (r4)
+    addi 05
+    ld (r4), a
+    ld r4, 21
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 26
+    ld a, (r4)
+    ld r4, 49
+    add a, (r4)
+    ld B[26], a
+    bra always, @next_face
+wheel_face:
+    call always, c800
+    cmpi 00
+    bra z=1, @reject
+    cmpi 02
+    bra z=1, @fallback
+    cmpi 03
+    bra z=1, @face_error
+    ld r4, 25
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 4a
+    ld a, (r4)
+    bra always, @record_depth
+reject:
+    ld ext7, 0000
+    ld r4, 23
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    bra always, @next_face
+backface:
+    ld ext7, 0000
+    ld r4, 24
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    bra always, @next_face
+fallback:
+    ld ext7, 0000
+    ld r4, 20
+    ld a, (r4)
+    ld ext2, a
+    ld r4, 22
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+next_face:
+    ld r4, 20
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 13
+    cmp a, (r4)
+    bra z=0, @face
+    bra always, @face_report
+face_error:
+    ld ext7, 0000
+    ld a, 0001
+    ld B[27], a
+face_report:
+    ld ext6, f800
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 00
+    ld a, (r4)
+    ld ext2, a
+    ld r4, 15
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4)
+    ld ext2, a
+    ld r4, 21
+    ld x, 0007
+report_word:
+    ld a, (r4+)
+    ld ext2, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @report_word
+    bra always, 04a0

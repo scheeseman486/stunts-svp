@@ -1,0 +1,18 @@
+org 0400
+    ld st, 0000
+    ld ext7, 0000
+    ld ext6, 8000
+    ld ext6, 081c
+    ld ext4, -
+    ld x, 1000
+copy:
+    ld a, x
+    ld a, (a)
+    ld ext4, a
+    ld a, x
+    addi 01
+    ld x, a
+    cmpi a, 1400
+    bra z=0, @copy
+    ld ext3, b007
+    bra always, 0000

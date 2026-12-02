@@ -1,0 +1,910 @@
+# Editor overlay slot 7, entered at 0280. Fixed six-word drawing jobs in DRAM.
+# Config F9E0: job count. Jobs 9000..BFFF, output UI 0000..22FF / car 2800..33FF.
+# Kind 0: destination,count,stride,keep-mask,ink. Kind 1: dest,bits,first-mask,0,ink.
+# CPU supplies placement; SSP performs fills, glyph expansion and masked writes.
+org 0000
+car_ui:
+    ld st, 0020
+    ld a, 0000
+    ld B[2a], a
+    ld ext7, 0000
+    ld ext6, f9e0
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    andi a, 7fff
+    ld B[20], a
+    cmpi 00
+    bra z=1, @ui_done
+    ld ext6, 9000
+    ld ext6, 0818
+    ld -, ext1
+ui_job:
+    ld r4, 21
+    ld x, 0006
+ui_config:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ui_config
+    ld r4, 21
+    ld a, (r4)
+    cmpi 01
+    bra z=1, @ui_glyph
+    cmpi 02
+    bra z=1, @ui_rectangle
+    cmpi 03
+    bra z=1, @ui_copy
+    cmpi 04
+    bra z=1, @ui_linear
+    cmpi 05
+    bra z=1, @ui_dedup
+    cmpi 06
+    bra z=1, 1000
+    cmpi 07
+    bra z=1, 1200
+    cmpi 08
+    bra z=1, 2000
+    cmpi 09
+    bra z=1, 3100
+    cmpi 0a
+    bra z=1, @ui_copy
+    cmpi 0b
+    bra z=1, 3200
+    cmpi 0c
+    bra z=1, 1600
+    cmpi 0d
+    bra z=1, 3300
+ui_fill:
+    ld r4, 22
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext2
+    ld a, ext2
+    ld r4, 25
+    and a, (r4+)
+    or a, (r4)
+    ld y, a
+    ld r4, 22
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, y
+    ld r4, 24
+    ld a, (r4)
+    ld r4, 22
+    add a, (r4)
+    ld (r4+), a
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_fill
+    bra always, @ui_next
+ui_linear:
+    ld r4, 22
+    ld ext6, (r4+)
+    ld ext6, 0818
+    ld ext4, -
+    ld a, (r4)
+    ld r4, 26
+    ld y, (r4)
+ui_linear_word:
+    ld ext4, y
+    subi 01
+    bra z=0, @ui_linear_word
+    bra always, @ui_next
+ui_copy:
+    ld r4, 24
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext2
+    ld r4, 22
+    ld ext6, (r4+)
+    ld ext6, 0818
+    ld ext4, -
+    ld a, (r4)
+ui_copy_word:
+    ld ext4, ext2
+    subi 01
+    bra z=0, @ui_copy_word
+    bra always, @ui_next
+ui_rectangle:
+    ld r4, 22
+    ld a, (r4)
+    ld B[28], a
+ui_rect_row:
+    ld r4, 28
+    ld a, (r4)
+    ld B[29], a
+    ld r4, 23
+    ld x, (r4)
+ui_rect_word:
+    ld r4, 29
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 26
+    ld ext4, (r4)
+    ld r4, 29
+    ld a, (r4)
+    andi a, 0001
+    bra z=1, @ui_rect_half
+    ld a, (r4)
+    addi 0f
+    bra always, @ui_rect_store
+ui_rect_half:
+    ld a, (r4)
+    addi 01
+ui_rect_store:
+    ld (r4), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ui_rect_word
+    ld r4, 28
+    ld a, (r4)
+    addi 02
+    ld (r4), a
+    ld r4, 24
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_rect_row
+    bra always, @ui_next
+ui_glyph:
+    ld a, 0008
+    ld B[27], a
+ui_bit:
+    ld r4, 23
+    ld a, (r4)
+    andi a, 0080
+    bra z=1, @ui_skip_bit
+    ld r4, 22
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext2
+    ld a, ext2
+    ld B[28], a
+    ld r4, 24
+    ld a, (r4)
+    eori a, ffff
+    ld r4, 28
+    and a, (r4)
+    ld B[28], a
+    ld r4, 26
+    ld a, (r4)
+    ld r4, 24
+    and a, (r4)
+    ld r4, 28
+    or a, (r4)
+    ld y, a
+    ld r4, 22
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, y
+ui_skip_bit:
+    ld r4, 24
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 0fff
+    ld (r4), a
+    cmpi 00
+    bra z=0, @ui_advance_bit
+    ld a, f000
+    ld (r4), a
+    ld r4, 22
+    ld a, (r4)
+    andi a, 0001
+    bra z=1, @ui_next_half
+    ld a, (r4)
+    addi 0f
+    bra always, @ui_store_half
+ui_next_half:
+    ld a, (r4)
+    addi 01
+ui_store_half:
+    ld (r4), a
+ui_advance_bit:
+    ld r4, 23
+    ld a, (r4)
+    mod always, shl
+    ld (r4), a
+    ld r4, 27
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_bit
+    ld r4, 2a
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ui_next
+    ret
+ui_next:
+    ld r4, 20
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_job
+ui_done:
+    ld st, 0000
+    ld ext7, 0000
+    bra always, 04a0
+ui_end:
+    ld a, a
+org 0280
+    bra always, @car_ui
+# Tile-cache planning shares vehicle-dead scratch while the car is paused.
+# Output pool 4000..4FFF, 512 hash buckets 5000..51FF, 560 IDs 5400..562F.
+ui_dedup:
+    ld r4, 26
+    ld a, (r4)
+    ld B[49], a
+    ld ext6, 5000
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 0200
+    ld y, ffff
+ui_hash_clear:
+    ld ext4, y
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ui_hash_clear
+    ld a, 0000
+    ld B[40], a
+    ld B[41], a
+    ld B[47], a
+ui_tile:
+    ld r4, 49
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ui_dynamic_tile
+    ld r4, 41
+    ld a, (r4)
+    addi a, 8600
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext2
+    ld a, ext2
+    cmpi a, ffff
+    bra z=1, @ui_dynamic_tile
+    ld B[4a], a
+    bra always, @ui_write_tile_id
+ui_dynamic_tile:
+    ld r4, 40
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext0
+    ld x, 0010
+    ld a, 0000
+    ld B[42], a
+ui_hash_word:
+    ld r4, 42
+    ld a, (r4)
+    ld B[48], a
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 48
+    add a, (r4)
+    eor a, ext0
+    ld r4, 42
+    ld (r4), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ui_hash_word
+    ld r4, 42
+    ld a, (r4)
+    andi a, 01ff
+    ld B[43], a
+ui_bucket:
+    ld r4, 43
+    ld a, (r4)
+    addi a, 5000
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext2
+    ld a, ext2
+    ld B[44], a
+    cmpi a, ffff
+    bra z=1, @ui_new_tile
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    addi a, 4000
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld r4, 40
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext0
+    ld x, 0010
+ui_compare:
+    ld a, ext0
+    cmp a, ext2
+    bra z=0, @ui_collision
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ui_compare
+    bra always, @ui_tile_id
+ui_collision:
+    ld r4, 43
+    ld a, (r4)
+    addi 01
+    andi a, 01ff
+    ld (r4), a
+    bra always, @ui_bucket
+ui_new_tile:
+    ld r4, 47
+    ld a, (r4)
+    cmpi a, 0100
+    bra n=0, @ui_pool_error
+    ld B[44], a
+    addi 01
+    ld (r4), a
+    ld r4, 43
+    ld a, (r4)
+    addi a, 5000
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 44
+    ld ext4, (r4)
+    ld a, (r4)
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    addi a, 4000
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 40
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext0
+    ld x, 0010
+ui_store_tile:
+    ld a, ext0
+    ld ext4, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ui_store_tile
+ui_tile_id:
+    ld r4, 44
+    ld a, (r4)
+    ld B[4a], a
+    ld r4, 49
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ui_write_tile_id
+    ld r4, 4a
+    ld a, (r4)
+    ori a, 8000
+    ld (r4), a
+ui_write_tile_id:
+    ld r4, 41
+    ld a, (r4)
+    addi a, 5400
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 4a
+    ld ext4, (r4)
+    ld r4, 40
+    ld a, (r4+)
+    addi 10
+    ld B[40], a
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi a, 0230
+    bra z=0, @ui_tile
+    ld ext6, f9e1
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 47
+    ld ext4, (r4)
+    bra always, @ui_next
+ui_pool_error:
+    ld ext6, f9e1
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, ffff
+    bra always, @ui_next
+# ROM-resident compact text expander. One kind-6 job owns this entire batch.
+# Text/font share a ROM bank. Font begins with 128 offsets, then width+8 rows.
+org 1000
+ui_text:
+    ld r4, 22
+    ld r5, 60
+    ld x, 0005
+ui_text_config:
+    ld a, (r4+)
+    ld (r5+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ui_text_config
+    ld a, 0058
+    ld B[65], a
+    ld a, 000c
+    ld B[66], a
+    ld a, 0001
+    ld B[2a], a
+ui_character:
+    ld r4, 60
+    ld ext6, (r4+)
+    ld ext6, (r4)
+    ld -, ext1
+    ld a, ext1
+    ld B[67], a
+    ld r4, 63
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @ui_low_byte
+    ld r4, 67
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 00ff
+    ld B[67], a
+    ld a, 0001
+    ld B[63], a
+    bra always, @ui_have_char
+ui_low_byte:
+    ld r4, 67
+    ld a, (r4)
+    andi a, 00ff
+    ld (r4), a
+    ld r4, 60
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld a, 0000
+    ld B[63], a
+ui_have_char:
+    ld r4, 67
+    ld a, (r4)
+    cmpi a, 005d
+    bra z=0, @ui_lookup_glyph
+    ld a, 0058
+    ld B[65], a
+    ld r4, 66
+    ld a, (r4)
+    addi 08
+    ld (r4), a
+    bra always, @ui_character_next
+ui_lookup_glyph:
+    ld r4, 64
+    add a, (r4)
+    ld ext6, a
+    ld r4, 61
+    ld ext6, (r4)
+    ld -, ext0
+    ld a, ext0
+    ld r4, 64
+    add a, (r4)
+    ld ext6, a
+    ld r4, 61
+    ld ext6, (r4)
+    ld -, ext0
+    ld a, ext0
+    ld B[68], a
+    ld a, 0000
+    ld B[69], a
+ui_text_row:
+    ld a, ext0
+    ld B[23], a
+    ld r4, 66
+    ld a, (r4)
+    ld r4, 69
+    add a, (r4)
+    addi a, 1500
+    ld a, (a)
+    ld B[6a], a
+    ld r4, 65
+    ld a, (r4)
+    andi a, fff8
+    mod always, shl
+    ld r4, 6a
+    add a, (r4)
+    ld (r4), a
+    ld r4, 65
+    ld a, (r4)
+    andi a, 0004
+    mod always, shr
+    mod always, shr
+    ld r4, 6a
+    add a, (r4)
+    ld B[22], a
+    ld r4, 65
+    ld a, (r4)
+    andi a, 0003
+    addi a, 1580
+    ld a, (a)
+    ld B[24], a
+    ld a, 0000
+    ld B[26], a
+    call always, @ui_glyph
+    ld r4, 69
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 08
+    bra z=0, @ui_text_row
+    ld r4, 68
+    ld a, (r4)
+    ld r4, 65
+    add a, (r4)
+    ld (r4), a
+ui_character_next:
+    ld r4, 62
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_character
+    bra always, @ui_done
+# ROM-resident rectangle-list expander. Three packed words per rectangle.
+org 1200
+ui_rectangles:
+    ld r4, 22
+    ld ext6, (r4+)
+    ld ext6, 0818
+    ld -, ext1
+    ld a, (r4)
+    ld B[60], a
+ui_rectangle_next:
+    ld a, ext1
+    ld B[61], a
+    andi a, 01ff
+    ld B[62], a
+    ld a, ext1
+    ld B[63], a
+    andi a, 007f
+    ld B[64], a
+    ld r4, 63
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 007f
+    ld B[65], a
+    ld a, ext1
+    ld B[66], a
+    ld r4, 61
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 000f
+    addi a, 15a0
+    ld a, (a)
+    ld B[67], a
+ui_rectangle_row:
+    ld r4, 64
+    ld a, (r4)
+    addi a, 1500
+    ld a, (a)
+    ld B[68], a
+    ld r4, 62
+    ld a, (r4)
+    andi a, fff8
+    mod always, shl
+    ld r4, 68
+    add a, (r4)
+    ld (r4), a
+    ld r4, 62
+    ld a, (r4)
+    andi a, 0004
+    mod always, shr
+    mod always, shr
+    ld r4, 68
+    add a, (r4)
+    ld (r4), a
+    ld r4, 62
+    ld a, (r4)
+    andi a, 0003
+    ld B[69], a
+    ld r4, 66
+    ld a, (r4)
+    ld B[6a], a
+ui_rectangle_word:
+    ld r4, 69
+    ld a, 0004
+    sub a, (r4)
+    ld B[6b], a
+    ld r4, 6a
+    cmp a, (r4)
+    bra n=1, @ui_rect_take
+    ld a, (r4)
+    ld B[6b], a
+ui_rect_take:
+    ld r4, 69
+    ld a, (r4)
+    addi a, 1590
+    ld a, (a)
+    ld B[6c], a
+    ld r4, 69
+    ld a, (r4)
+    ld r4, 6b
+    add a, (r4)
+    addi a, 1598
+    ld a, (a)
+    ld r4, 6c
+    and a, (r4)
+    ld (r4), a
+    ld r4, 68
+    ld ext6, (r4)
+    ld ext6, 0018
+    ld -, ext2
+    ld a, ext2
+    ld B[6d], a
+    ld r4, 6c
+    ld a, (r4)
+    eori a, ffff
+    ld r4, 6d
+    and a, (r4)
+    ld B[6d], a
+    ld r4, 67
+    ld a, (r4)
+    ld r4, 6c
+    and a, (r4)
+    ld r4, 6d
+    or a, (r4)
+    ld y, a
+    ld r4, 68
+    ld ext6, (r4)
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, y
+    ld r4, 6a
+    ld a, (r4)
+    ld r4, 6b
+    sub a, (r4)
+    ld r4, 6a
+    ld (r4), a
+    cmpi 00
+    bra z=1, @ui_rect_row_end
+    ld r4, 68
+    ld a, (r4)
+    andi a, 0001
+    bra z=1, @ui_rect_word_half
+    ld a, (r4)
+    addi 0f
+    bra always, @ui_rect_word_store
+ui_rect_word_half:
+    ld a, (r4)
+    addi 01
+ui_rect_word_store:
+    ld (r4), a
+    ld a, 0000
+    ld B[69], a
+    bra always, @ui_rectangle_word
+ui_rect_row_end:
+    ld r4, 64
+    ld a, (r4)
+    addi 01
+    ld (r4+), a
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_rectangle_row
+    ld r4, 60
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_rectangle_next
+    bra always, @ui_done
+
+org 1500
+    dw 0000
+    dw 0002
+    dw 0004
+    dw 0006
+    dw 0008
+    dw 000a
+    dw 000c
+    dw 000e
+    dw 0280
+    dw 0282
+    dw 0284
+    dw 0286
+    dw 0288
+    dw 028a
+    dw 028c
+    dw 028e
+    dw 0500
+    dw 0502
+    dw 0504
+    dw 0506
+    dw 0508
+    dw 050a
+    dw 050c
+    dw 050e
+    dw 0780
+    dw 0782
+    dw 0784
+    dw 0786
+    dw 0788
+    dw 078a
+    dw 078c
+    dw 078e
+    dw 0a00
+    dw 0a02
+    dw 0a04
+    dw 0a06
+    dw 0a08
+    dw 0a0a
+    dw 0a0c
+    dw 0a0e
+    dw 0c80
+    dw 0c82
+    dw 0c84
+    dw 0c86
+    dw 0c88
+    dw 0c8a
+    dw 0c8c
+    dw 0c8e
+    dw 0f00
+    dw 0f02
+    dw 0f04
+    dw 0f06
+    dw 0f08
+    dw 0f0a
+    dw 0f0c
+    dw 0f0e
+    dw 1180
+    dw 1182
+    dw 1184
+    dw 1186
+    dw 1188
+    dw 118a
+    dw 118c
+    dw 118e
+    dw 1400
+    dw 1402
+    dw 1404
+    dw 1406
+    dw 1408
+    dw 140a
+    dw 140c
+    dw 140e
+    dw 1680
+    dw 1682
+    dw 1684
+    dw 1686
+    dw 1688
+    dw 168a
+    dw 168c
+    dw 168e
+    dw 1900
+    dw 1902
+    dw 1904
+    dw 1906
+    dw 1908
+    dw 190a
+    dw 190c
+    dw 190e
+    dw 1b80
+    dw 1b82
+    dw 1b84
+    dw 1b86
+    dw 1b88
+    dw 1b8a
+    dw 1b8c
+    dw 1b8e
+    dw 1e00
+    dw 1e02
+    dw 1e04
+    dw 1e06
+    dw 1e08
+    dw 1e0a
+    dw 1e0c
+    dw 1e0e
+    dw 2080
+    dw 2082
+    dw 2084
+    dw 2086
+    dw 2088
+    dw 208a
+    dw 208c
+    dw 208e
+org 1580
+    dw f000
+    dw 0f00
+    dw 00f0
+    dw 000f
+org 1590
+    dw ffff
+    dw 0fff
+    dw 00ff
+    dw 000f
+    dw 0000
+org 1598
+    dw 0000
+    dw f000
+    dw ff00
+    dw fff0
+    dw ffff
+org 15a0
+    dw 0000
+    dw 1111
+    dw 2222
+    dw 3333
+    dw 4444
+    dw 5555
+    dw 6666
+    dw 7777
+    dw 8888
+    dw 9999
+    dw aaaa
+    dw bbbb
+    dw cccc
+    dw dddd
+    dw eeee
+    dw ffff
+
+org 1600
+# Preview span. Six-word UI packet: kind, address, count, first, fill, last.
+# Cell increment in the paired tile rows steps +1/+31. Transparent writes
+# preserve edge nibbles without a read/modify/write for every packed word.
+preview_span:
+    ld r4, 22
+    ld ext6, (r4+)
+    ld ext6, 4418
+    ld ext4, -
+    ld x, (r4+)
+    ld ext4, (r4+)
+    ld a, x
+    subi 01
+    bra z=1, @ui_next
+    ld x, a
+    ld y, (r4+)
+    ld a, x
+    subi 01
+    bra z=1, @preview_span_last
+    ld x, a
+preview_span_full:
+    ld ext4, y
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @preview_span_full
+preview_span_last:
+    ld ext4, (r4)
+    bra always, @ui_next

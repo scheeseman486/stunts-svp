@@ -1,0 +1,176 @@
+--- src/genesis.c
++++ cockpit/src/genesis.c
+@@ -14,6 +14,9 @@
+ static void vram(u16 addr) {
+     L(0xc00004) = 0x40000000 | ((u32)(addr & 0x3fff) << 16) | (addr >> 14);
+ }
++#ifdef PLAY_COCKPIT
++#include "cockpit.h"
++#endif
+ void svp_wait(u16 expected) {
+     u32 timeout = 10000000;
+     while (!(STATUS & 1) && --timeout) {
+@@ -46,6 +49,10 @@
+ }
+ void video_init(void) {
+     u16 table, row, col;
++#ifdef PLAY_COCKPIT
++    cockpit_select();
++    cockpit_frame_viewport();
++#endif
+     W(0x31f244) = 1; /* Exact dictionary uploads in both video regions. */
+     CTRL = 0x8004;
+     CTRL = 0x8104;
+@@ -90,11 +97,15 @@
+             /* Hidden Plane B rows also hold patterns, whose data can decode as
+                high-priority names. Keep the opaque border above both planes. */
+             u16 tile = 0xa7f8;
+-            if (row >= 4 && row < 24)
+-                tile = (col / 32) * 640 + ((row - 4) / 2) * 64 + (col & 31) * 2 + ((row - 4) & 1);
++            u16 first=4,last=24,logical=0;
++#ifdef PLAY_COCKPIT
++            if(cockpit_active){first=2;last=18;logical=2;}
++#endif
++            if (row >= first && row < last)
++                tile = (col / 32) * 640 + ((row-first+logical)/2)*64 + (col&31)*2 + ((row-first+logical)&1);
+             DATA = tile;
+-            if (row >= 4 && row < 24) {
+-                u16 offset = (row - 4) * 64 + col;
++            if (row >= first && row < last) {
++                u16 offset = (row-first+logical)*64 + col;
+                 W(0x30a000UL + (u32)offset * 2) = tile;
+                 W(0x30aa00UL + (u32)offset * 2) = tile;
+             }
+@@ -119,6 +130,9 @@
+                 DATA = source[col];
+         }
+     }
++#ifdef PLAY_COCKPIT
++    cockpit_load();
++#endif
+     artwork_active = 0;
+     artwork_origin = 0;
+     artwork_phase[0] = artwork_phase[1] = 3;
+@@ -156,6 +170,9 @@
+     }
+     dma(source, destination, bytes);
+ }
++#ifdef PLAY_COCKPIT
++#include "cockpit_runtime.inc"
++#endif
+ #define UPLOAD_META ((volatile u16 *)0xff0050)
+ volatile u32 video_refreshes, video_ticks;
+ static volatile u16 upload_state;
+@@ -166,7 +183,13 @@
+     volatile u16 *config = (volatile u16 *)0x31f240;
+     MARK(48);
+     u16 count = config[1];
+-    if (!count || count > 640 || (base != 0 && base != 0x5000)) {
++    if (!count || count >
++#ifdef PLAY_COCKPIT
++        W(0x31f26e) ||
++#else
++        640 ||
++#endif
++        (base != 0 && base != 0x5000)) {
+         RESULT = 0x4641494c;
+         MARK(255);
+         for (;;) {
+@@ -235,12 +258,20 @@
+     u16 i, mask;
+     while (upload_state) {
+     }
++#ifdef PLAY_COCKPIT
++    cockpit_queue();
++#endif
+     background_prepare(background);
+     upload_bytes = foreground_prepare(META[2]);
+     pending_detailed = background->mode;
+     pending_changed = pending_detailed != active_detailed;
+     for (i = 0; i < 16; i++) {
+-        pending_vertical[i] = background->detailed ? background->vertical[i] : 0;
++        pending_vertical[i] = background->detailed ? background->vertical[i] :
++#ifdef PLAY_COCKPIT
++            (cockpit_active ? 32 : 0);
++#else
++            0;
++#endif
+         pending_changed |= pending_vertical[i] != active_vertical[i];
+     }
+     pending_artwork = artwork_active;
+@@ -306,6 +337,10 @@
+ #endif
+     hv = W(0xc00008);
+     UPLOAD_META[15] = hv;
++#ifdef PLAY_COCKPIT
++    /* Wheel ROM DMA owns a separate blank; no world/scenery chunk is added. */
++    if(upload_state && cockpit_animation_vblank())goto vblank_done;
++#endif
+     if ((upload_state == 1 || upload_state == 3 || upload_state == 4) && !video_enter_h40()) {
+         MARK(19);
+     } else if (upload_state == 4) {
+@@ -348,10 +383,19 @@
+ upload_names:;
+         u16 base = UPLOAD_META[2];
+         UPLOAD_META[10] = 0x8000; /* Metadata transfer; pixel offsets stay unambiguous. */
+-        UPLOAD_META[11] = 2560;
++        UPLOAD_META[11] =
++#ifdef PLAY_COCKPIT
++            cockpit_active ? 2048 :
++#endif
++            2560;
+         MARK(51);
+         MARK(14);
+-        dma(base ? 0x30aa00UL : 0x30a000UL, 0xc200, 2560);
++        dma((base ? 0x30aa00UL : 0x30a000UL)
++#ifdef PLAY_COCKPIT
++            +(cockpit_active?0x100:0),cockpit_active?0xc100:0xc200,cockpit_active?2048:2560);
++#else
++            ,0xc200,2560);
++#endif
+         /* Keep H40 until an optional artwork-map patch below; both transfers
+            together are 4352 bytes, within the smaller PAL DMA allowance. */
+         if (pending_artwork == artwork_active && pending_artwork_origin == artwork_origin)
+@@ -377,20 +421,30 @@
+         }
+         upload_state = 2;
+     } else if (upload_state == 1) {
++        u16 hud_budget=0;
++#ifdef PLAY_COCKPIT
++        hud_budget=cockpit_hud_budget();
++#endif
+         u16 length = upload_bytes - upload_offset, base = UPLOAD_META[2];
+-        u16 combine = length <= upload_combined_pixel_limit &&
++        u16 combine = upload_combined_pixel_limit >= hud_budget && length <= upload_combined_pixel_limit-hud_budget &&
+             pending_artwork == artwork_active && pending_artwork_origin == artwork_origin;
+-        FRAME_QUEUE_LIMIT(length, upload_chunk);
++        FRAME_QUEUE_LIMIT(length, upload_chunk-hud_budget);
+         if (!upload_offset)
+             MARK(13);
+         UPLOAD_META[10] = upload_offset;
+         UPLOAD_META[11] = length;
+         MARK(14);
+         dma(0x300000 + base + upload_offset, base + upload_offset, length);
++#ifdef PLAY_COCKPIT
++        if(hud_budget)cockpit_hud_publish();
++#endif
+         /* Restore even on the final chunk. H32 must settle before active line 0. */
+         if (!combine)
+             video_leave_h40();
+         MARK(15);
++#ifdef PLAY_COCKPIT
++        if(hud_budget)MARK(87);
++#endif
+         upload_offset += length;
+         if (upload_offset == upload_bytes) {
+             upload_state = 3; /* Freeze pixels before the final short name-map DMA. */
+@@ -423,6 +477,9 @@
+             active_detailed = pending_detailed;
+             fifo();
+         }
++#ifdef PLAY_COCKPIT
++        cockpit_dot_publish();
++#endif
+         CTRL = 0x8d38 | (UPLOAD_META[2] ? 1 : 0);
+         CTRL = 0x8174;
+         artwork_active = pending_artwork;

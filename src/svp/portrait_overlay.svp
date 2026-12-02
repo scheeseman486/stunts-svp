@@ -1,0 +1,30 @@
+# Execute from ROM while replacing IRAM. Config[0] selects the ROM word
+# address of a complete 1024-word overlay. B00 holds the outstanding request.
+# No DRAM buffers or cache metadata change during a switch.
+org 0500
+    ld st, 0020
+    ld ext6, fc10
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    ld x, a
+    ld ext6, 0000
+    ld ext6, 081c
+    ld ext4, -
+    ld y, 0400
+copy_overlay:
+    ld a, x
+    ld a, (a)
+    ld ext4, a
+    ld a, x
+    addi 01
+    ld x, a
+    ld a, y
+    subi 01
+    ld y, a
+    bra z=0, @copy_overlay
+    ld st, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld ext3, a
+    bra always, 0000

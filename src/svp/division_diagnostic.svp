@@ -1,0 +1,33 @@
+org b400
+    ld st, 0020
+    ld ext6, f800
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    ld B[10], a
+    ld ext6, 0000
+    ld ext6, 0818
+    ld -, ext1
+    ld ext6, c000
+    ld ext6, 0818
+    ld ext2, -
+case:
+    ld a, ext1
+    ld B[11], a
+    ld a, ext1
+    ld B[12], a
+    ld a, ext1
+    ld B[cd], a
+    ld r4, 11
+    ld a, (r4+)
+    ld x, (r4)
+    ld ext7, x
+    call always, b200
+    ld ext2, a
+    ld ext7, 0000
+    ld r4, 10
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @case
+    bra always, 04a0

@@ -1,0 +1,16 @@
+/.cache/
+/DOS/
+/artifacts/
+/build/
+/generated/
+/third_party/
+/work/
+/stunts-rom-builder*
+__pycache__/
+*.py[cod]
+*.bin
+*.elf
+*.exe
+*.ima
+*.img
+*.zip

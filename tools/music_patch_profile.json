@@ -1,0 +1,316 @@
+{
+  "description": "TFIV-attributed Overdrive guitar, the approved OPN crash/hit reused unchanged for CRSH/RIDE, and retained Shiru hats; latest saved per-song carrier levels.",
+  "GUIT": {
+    "name": "Overdrive (Thunder Force IV)",
+    "key_mask": 240,
+    "pitch_octaves": 2,
+    "registers": {
+      "b0": 58,
+      "b4": 192,
+      "30": 52,
+      "40": 25,
+      "50": 23,
+      "60": 3,
+      "70": 0,
+      "80": 23,
+      "90": 0,
+      "34": 49,
+      "44": 25,
+      "54": 27,
+      "64": 0,
+      "74": 0,
+      "84": 87,
+      "94": 0,
+      "38": 81,
+      "48": 13,
+      "58": 19,
+      "68": 3,
+      "78": 0,
+      "88": 87,
+      "98": 0,
+      "3c": 81,
+      "4c": 0,
+      "5c": 23,
+      "6c": 3,
+      "7c": 0,
+      "8c": 23,
+      "9c": 0
+    },
+    "level_sources": {
+      "4c": [
+        "carrier",
+        -2
+      ]
+    },
+    "source": {
+      "file": "overdrive.opni",
+      "sha256": "35373d5568a7ef1a2ad6d6af9e5f6ea3219cb5b9dcbbc55a153abec50dc9c23d",
+      "repository": "Wohlstand/OPN2BankEditor",
+      "commit": "f0c649c86b91317929def0c2a2b2d4e150bf4bd6",
+      "path": "Bank_Examples/Instruments/Overdirve(ThunderForce IV).opni",
+      "url": "https://github.com/Wohlstand/OPN2BankEditor/blob/f0c649c86b91317929def0c2a2b2d4e150bf4bd6/Bank_Examples/Instruments/Overdirve%28ThunderForce%20IV%29.opni",
+      "provenance": "Example-bank attribution to Thunder Force IV; not independently verified against a game register capture."
+    },
+    "adaptation": {
+      "original_carrier_multiplier": 4,
+      "bank_note_offset": 0,
+      "carrier_mix_trim_tl": 12,
+      "volume_reference_tl": 14
+    }
+  },
+  "CRSH": {
+    "name": "Approved crash / hit",
+    "key_mask": 240,
+    "fixed_pitch_hz": 415.3046975799451,
+    "registers": {
+      "b0": 60,
+      "b4": 208,
+      "30": 127,
+      "40": 0,
+      "50": 31,
+      "60": 11,
+      "70": 0,
+      "80": 64,
+      "90": 0,
+      "34": 113,
+      "44": 0,
+      "54": 31,
+      "64": 22,
+      "74": 7,
+      "84": 52,
+      "94": 0,
+      "38": 19,
+      "48": 0,
+      "58": 31,
+      "68": 139,
+      "78": 0,
+      "88": 246,
+      "98": 0,
+      "3c": 7,
+      "4c": 0,
+      "5c": 159,
+      "6c": 27,
+      "7c": 7,
+      "8c": 166,
+      "9c": 0
+    },
+    "level_sources": {
+      "48": [
+        "carrier",
+        -12
+      ],
+      "4c": [
+        "carrier",
+        -12
+      ]
+    },
+    "source": {
+      "file": "approved-crash.wopn-entry",
+      "sha256": "1328ff1fdcc1e35f87bb0911e8891762bb9b66dbca640137448234156893be52",
+      "repository": "Wohlstand/OPN2BankEditor",
+      "commit": "f0c649c86b91317929def0c2a2b2d4e150bf4bd6",
+      "path": "Bank_Examples/Other banks/gems-fmlib-gmize.wopn",
+      "bank_sha256": "de92431c4a426bfb7d4205e5fca78b1b2ed65a17e1b334be61025c80ac0ca09d",
+      "entry": 305,
+      "global_lfo": 9,
+      "url": "https://github.com/Wohlstand/OPN2BankEditor/blob/f0c649c86b91317929def0c2a2b2d4e150bf4bd6/Bank_Examples/Other%20banks/gems-fmlib-gmize.wopn",
+      "provenance": "Exact 69-byte Crash (Animatics) entry selected as CRSH gm-gated in the cymbal lab. User selected unchanged reuse for RIDE after rejecting all ride variants. Bank mixes GEMS imports and other sources; no verified commercial-game rip attribution."
+    },
+    "adaptation": {
+      "original_carrier_reference_tl": 12,
+      "carrier_mix_trim_tl": 0,
+      "volume": "Original part automation relative to its normal hit level; both algorithm-4 output carriers track volume, modulators stay at bank values.",
+      "selection": "Unchanged selected CRSH gm-gated patch reused for CRSH and RIDE. Original score gates/retriggers retained; no ride-specific envelope or pitch edits."
+    }
+  },
+  "RIDE": {
+    "name": "Approved crash / hit",
+    "key_mask": 240,
+    "fixed_pitch_hz": 415.3046975799451,
+    "registers": {
+      "b0": 60,
+      "b4": 208,
+      "30": 127,
+      "40": 0,
+      "50": 31,
+      "60": 11,
+      "70": 0,
+      "80": 64,
+      "90": 0,
+      "34": 113,
+      "44": 0,
+      "54": 31,
+      "64": 22,
+      "74": 7,
+      "84": 52,
+      "94": 0,
+      "38": 19,
+      "48": 0,
+      "58": 31,
+      "68": 139,
+      "78": 0,
+      "88": 246,
+      "98": 0,
+      "3c": 7,
+      "4c": 0,
+      "5c": 159,
+      "6c": 27,
+      "7c": 7,
+      "8c": 166,
+      "9c": 0
+    },
+    "level_sources": {
+      "48": [
+        "carrier",
+        -17
+      ],
+      "4c": [
+        "carrier",
+        -17
+      ]
+    },
+    "source": {
+      "file": "approved-crash.wopn-entry",
+      "sha256": "1328ff1fdcc1e35f87bb0911e8891762bb9b66dbca640137448234156893be52",
+      "repository": "Wohlstand/OPN2BankEditor",
+      "commit": "f0c649c86b91317929def0c2a2b2d4e150bf4bd6",
+      "path": "Bank_Examples/Other banks/gems-fmlib-gmize.wopn",
+      "bank_sha256": "de92431c4a426bfb7d4205e5fca78b1b2ed65a17e1b334be61025c80ac0ca09d",
+      "entry": 305,
+      "global_lfo": 9,
+      "url": "https://github.com/Wohlstand/OPN2BankEditor/blob/f0c649c86b91317929def0c2a2b2d4e150bf4bd6/Bank_Examples/Other%20banks/gems-fmlib-gmize.wopn",
+      "provenance": "Exact 69-byte Crash (Animatics) entry selected as CRSH gm-gated in the cymbal lab. User selected unchanged reuse for RIDE after rejecting all ride variants. Bank mixes GEMS imports and other sources; no verified commercial-game rip attribution."
+    },
+    "adaptation": {
+      "original_carrier_reference_tl": 17,
+      "carrier_mix_trim_tl": 0,
+      "volume": "Original part automation relative to its normal hit level; both algorithm-4 output carriers track volume, modulators stay at bank values.",
+      "selection": "Unchanged selected CRSH gm-gated patch reused for CRSH and RIDE. Original score gates/retriggers retained; no ride-specific envelope or pitch edits."
+    }
+  },
+  "CHHT": {
+    "name": "Shiru closed hat",
+    "key_mask": 80,
+    "fixed_pitch_hz": 1046.5022612023945,
+    "registers": {
+      "b0": 61,
+      "b4": 192,
+      "30": 1,
+      "40": 0,
+      "50": 31,
+      "60": 29,
+      "70": 29,
+      "80": 135,
+      "90": 8,
+      "34": 14,
+      "44": 0,
+      "54": 31,
+      "64": 29,
+      "74": 17,
+      "84": 55,
+      "94": 7,
+      "38": 0,
+      "48": 127,
+      "58": 0,
+      "68": 0,
+      "78": 0,
+      "88": 0,
+      "98": 0,
+      "3c": 0,
+      "4c": 127,
+      "5c": 0,
+      "6c": 0,
+      "7c": 0,
+      "8c": 0,
+      "9c": 0
+    },
+    "level_sources": {
+      "44": [
+        "carrier",
+        -5
+      ]
+    },
+    "source": {
+      "file": "shiru-closed-hat.tfi",
+      "sha256": "5f37b41dde6e6904ffd4ec6c325558863de72cdfdc0aad3a1a90e546cb9259a5",
+      "repository": "Wohlstand/OPN2BankEditor",
+      "commit": "f0c649c86b91317929def0c2a2b2d4e150bf4bd6",
+      "path": "Bank_Examples/Instruments/shiru (TFI)/hat3_(c6).tfi",
+      "url": "https://github.com/Wohlstand/OPN2BankEditor/blob/f0c649c86b91317929def0c2a2b2d4e150bf4bd6/Bank_Examples/Instruments/shiru%20%28TFI%29/hat3_%28c6%29.tfi",
+      "provenance": "Shiru-attributed TFI bank example; original bytes retained, no game-rip claim."
+    },
+    "adaptation": {
+      "base_pitch": "C6, 1046.50 Hz; regional F-number compensation",
+      "active_operator_offsets": [
+        0,
+        4
+      ],
+      "carrier_mix_trim_tl": 14,
+      "original_carrier_reference_tl": 19,
+      "feedback_operator_level": "fixed at bank value; only output carriers follow software volume"
+    }
+  },
+  "OHHT": {
+    "name": "Shiru open hat",
+    "key_mask": 80,
+    "fixed_pitch_hz": 1046.5022612023945,
+    "registers": {
+      "b0": 45,
+      "b4": 192,
+      "30": 15,
+      "40": 0,
+      "50": 31,
+      "60": 23,
+      "70": 10,
+      "80": 8,
+      "90": 7,
+      "34": 0,
+      "44": 0,
+      "54": 31,
+      "64": 26,
+      "74": 12,
+      "84": 168,
+      "94": 0,
+      "38": 0,
+      "48": 127,
+      "58": 0,
+      "68": 0,
+      "78": 0,
+      "88": 0,
+      "98": 0,
+      "3c": 0,
+      "4c": 127,
+      "5c": 0,
+      "6c": 0,
+      "7c": 0,
+      "8c": 0,
+      "9c": 0
+    },
+    "level_sources": {
+      "44": [
+        "carrier",
+        0
+      ]
+    },
+    "source": {
+      "file": "shiru-open-hat.tfi",
+      "sha256": "b48fb9f3a6afcb285c7a6999dc3c82d792c1bd073d27c0f8ff8ad32e1202e965",
+      "repository": "Wohlstand/OPN2BankEditor",
+      "commit": "f0c649c86b91317929def0c2a2b2d4e150bf4bd6",
+      "path": "Bank_Examples/Instruments/shiru (TFI)/hat1.tfi",
+      "url": "https://github.com/Wohlstand/OPN2BankEditor/blob/f0c649c86b91317929def0c2a2b2d4e150bf4bd6/Bank_Examples/Instruments/shiru%20%28TFI%29/hat1.tfi",
+      "provenance": "Shiru-attributed TFI bank example; original bytes retained, no game-rip claim."
+    },
+    "adaptation": {
+      "base_pitch": "C6, 1046.50 Hz; regional F-number compensation",
+      "active_operator_offsets": [
+        0,
+        4
+      ],
+      "carrier_mix_trim_tl": 14,
+      "original_carrier_reference_tl": 14,
+      "feedback_operator_level": "fixed at bank value; only output carriers follow software volume"
+    }
+  },
+  "global_lfo": 9
+}

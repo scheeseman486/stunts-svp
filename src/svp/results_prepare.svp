@@ -1,0 +1,489 @@
+# Cold-only tile interning, using the showroom's 512-bucket hash/compare/copy
+# scheme. Runs from ROM with the result decoder resident; finish/config are
+# its existing mailbox helpers. No changes to the accepted portrait streams.
+# Config6=0: source,count,aliases,reset,pool,existing unique. Result config31.
+# Config6=1: expand one prepared text line. Clear AL after small products so
+# subsequent sixteen-bit zero tests cannot inherit a nonzero low accumulator.
+# Temporary hash 1000..11FF, aliases 1400..152B. Both die before clip metadata.
+org 5c00
+results_intern:
+    call always, @config
+    ld r4, 86
+    ld a, (r4)
+    cmpi 01
+    bra z=1, @results_text
+    ld r4, 80
+    ld a, (r4+)
+    ld B[40], a
+    ld a, (r4+)
+    ld B[49], a
+    ld a, (r4+)
+    ld B[46], a
+    ld a, (r4+)
+    ld B[48], a
+    ld a, (r4+)
+    ld B[45], a
+    ld a, (r4)
+    ld B[47], a
+    ld r4, 48
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @ri_tile
+    ld a, 0000
+    ld B[47], a
+    ld ext6, 1000
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 0200
+    ld y, ffff
+ri_clear:
+    ld ext4, y
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ri_clear
+ri_tile:
+    ld r4, 40
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext0
+    ld x, 0010
+    ld a, 0000
+    ld B[42], a
+ri_hash:
+    ld r4, 42
+    ld a, (r4)
+    ld B[48], a
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 48
+    add a, (r4)
+    eor a, ext0
+    ld r4, 42
+    ld (r4), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ri_hash
+    ld r4, 42
+    ld a, (r4)
+    andi a, 01ff
+    ld B[43], a
+ri_bucket:
+    ld r4, 43
+    ld a, (r4)
+    addi a, 1000
+    call always, @dread
+    ld B[44], a
+    cmpi a, ffff
+    bra z=1, @ri_new
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 45
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld r4, 40
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext0
+    ld x, 0010
+ri_compare:
+    ld a, ext0
+    cmp a, ext2
+    bra z=0, @ri_collision
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ri_compare
+    bra always, @ri_alias
+ri_collision:
+    ld r4, 43
+    ld a, (r4)
+    addi 01
+    andi a, 01ff
+    ld (r4), a
+    bra always, @ri_bucket
+ri_new:
+    ld r4, 47
+    ld a, (r4)
+    cmpi a, 0100
+    bra n=0, @error
+    ld B[44], a
+    addi 01
+    ld (r4), a
+    ld r4, 43
+    ld a, (r4)
+    addi a, 1000
+    ld r4, 44
+    ld x, (r4)
+    call always, @dwrite
+    ld r4, 44
+    ld a, (r4)
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 45
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 40
+    ld ext6, (r4)
+    ld ext6, 0818
+    ld -, ext0
+    ld x, 0010
+ri_copy:
+    ld a, ext0
+    ld ext4, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @ri_copy
+ri_alias:
+    ld r4, 46
+    ld a, (r4)
+    ld r4, 44
+    ld x, (r4)
+    call always, @dwrite
+    ld r4, 46
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 40
+    ld a, (r4)
+    addi 10
+    ld (r4), a
+    ld r4, 49
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ri_tile
+    ld a, fc2f
+    ld r4, 47
+    ld x, (r4)
+    call always, @dwrite
+    bra always, @finish
+# Shared editor/showroom masked-word drawing, batched for one complete line.
+# CPU sends 8x18 one-bit words at 0000 (one guard word on each side).
+# Config base,columns,top,outline; config6=1. Existing decoded backgrounds stay
+# in place. No font copy, pixel drawing jobs or additional tile pool is stored.
+results_text:
+    ld r4, 80
+    ld a, (r4+)
+    ld B[30], a
+    ld a, (r4+)
+    ld B[31], a
+    ld a, (r4+)
+    ld B[32], a
+    ld a, (r4)
+    ld B[33], a
+    cmpi 00
+    bra z=1, @rt_plain
+    ld a, 000a
+    ld B[35], a
+    ld a, 2222
+    bra always, @rt_ink
+rt_plain:
+    ld a, 0008
+    ld B[35], a
+    ld a, dddd
+rt_ink:
+    ld B[56], a
+    ld r4, 87
+    ld a, (r4)
+    ld B[5d], a
+    ld a, 0000
+    ld B[34], a
+rt_row:
+    ld r4, 32
+    ld a, (r4)
+    andi a, ffff
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 1fff
+    ld x, a
+    ld r4, 31
+    ld y, (r4)
+    ld a, p
+    mod always, shr
+    ld a, ext7
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld B[36], a
+    ld r4, 32
+    ld a, (r4)
+    andi a, 0007
+    mod always, shl
+    ld r4, 36
+    add a, (r4)
+    ld r4, 30
+    add a, (r4)
+    ld B[36], a
+    ld r4, 31
+    ld a, (r4)
+    mod always, shl
+    ld B[3f], a
+    ld a, 0000
+    ld B[37], a
+rt_block:
+    ld a, 0000
+    ld B[38], a
+    ld B[39], a
+    ld r4, 33
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @rt_white_plain
+    ld r4, 34
+    ld a, (r4)
+    subi 01
+    cmpi a, 0008
+    bra n=0, @rt_black
+    cmpi a, 0000
+    bra n=1, @rt_black
+    bra always, @rt_white
+rt_white_plain:
+    ld r4, 34
+    ld a, (r4)
+rt_white:
+    call always, @rt_mask_address
+    call always, @dread
+    ld B[38], a
+rt_black:
+    ld r4, 33
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @rt_words
+    ld r4, 34
+    ld a, (r4)
+    cmpi a, 0008
+    bra n=0, @rt_black_second
+    call always, @rt_outline
+    ld B[39], a
+rt_black_second:
+    ld r4, 34
+    ld a, (r4)
+    subi 02
+    bra n=1, @rt_words
+    call always, @rt_outline
+    ld r4, 39
+    or a, (r4)
+    ld (r4), a
+rt_words:
+    ld r4, 38
+    ld a, (r4)
+    eori a, ffff
+    ld r4, 39
+    and a, (r4)
+    ld (r4), a
+    ld r4, 36
+    ld a, (r4)
+    ld B[50], a
+    ld a, 0000
+    ld B[54], a
+rt_word:
+    ld r4, 38
+    call always, @rt_expand
+    ld B[52], a
+    ld r4, 39
+    call always, @rt_expand
+    ld B[53], a
+    ld r4, 52
+    or a, (r4)
+    eori a, ffff
+    ld B[51], a
+    ld r4, 52
+    ld a, (r4)
+    ld r4, 56
+    and a, (r4)
+    ld B[5a], a
+    ld r4, 53
+    ld a, (r4)
+    andi a, dddd
+    ld r4, 5a
+    or a, (r4)
+    ld (r4), a
+    ld r4, 50
+    ld a, (r4)
+    call always, @rt_blend
+    ld r4, 5d
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @rt_word_done
+    ld r4, 50
+    ld a, (r4)
+    subi a, c4e0
+    bra n=1, @rt_word_done
+    ld B[5c], a
+    addi a, 3000
+    call always, @rt_blend
+    ld r4, 5d
+    ld a, (r4)
+    cmpi 02
+    bra z=0, @rt_word_done
+    ld r4, 5c
+    ld a, (r4)
+    addi a, 3200
+    call always, @rt_blend
+rt_word_done:
+    ld r4, 3f
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=1, @rt_next_row
+    ld r4, 54
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 04
+    bra z=1, @rt_next_block
+    cmpi 02
+    bra z=1, @rt_word_tile
+    ld a, 0001
+    bra always, @rt_word_advance
+rt_word_tile:
+    ld a, 000f
+rt_word_advance:
+    ld r4, 50
+    add a, (r4)
+    ld (r4), a
+    bra always, @rt_word
+rt_next_block:
+    ld r4, 36
+    ld a, (r4)
+    addi 20
+    ld (r4), a
+    ld r4, 37
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    bra always, @rt_block
+rt_next_row:
+    ld r4, 32
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 34
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 35
+    cmp a, (r4)
+    bra z=0, @rt_row
+    bra always, @finish
+rt_blend:
+    ld B[5b], a
+    call always, @dread
+    ld r4, 51
+    and a, (r4)
+    ld r4, 5a
+    or a, (r4)
+    ld x, a
+    ld r4, 5b
+    ld a, (r4)
+    call always, @dwrite
+    ret
+# Input mask row A; output word address for the current sixteen-pixel block.
+rt_mask_address:
+    ld x, a
+    ld y, 0012
+    ld a, p
+    mod always, shr
+    ld a, ext7
+    andi a, ffff
+    ld r4, 37
+    add a, (r4)
+    addi 01
+    ret
+rt_outline:
+    call always, @rt_mask_address
+    subi 01
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext0
+    ld a, ext0
+    andi a, 0001
+    cmpi 00
+    bra z=1, @rt_no_left
+    ld a, 8000
+rt_no_left:
+    ld B[57], a
+    ld a, ext0
+    ld B[58], a
+    mod always, shr
+    andi a, 7fff
+    ld B[59], a
+    ld r4, 58
+    ld a, (r4)
+    mod always, shl
+    ld r4, 59
+    or a, (r4)
+    ld r4, 57
+    or a, (r4)
+    ld (r4), a
+    ld a, ext0
+    andi a, 8000
+    cmpi 00
+    bra z=1, @rt_no_right
+    ld a, 0001
+rt_no_right:
+    ld r4, 57
+    or a, (r4)
+    ret
+# Expand the high nibble of B[r4] and advance its remaining mask by four bits.
+rt_expand:
+    ld a, (r4)
+    ld x, a
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld (r4), a
+    ld a, x
+    andi a, f000
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 000f
+    addi a, @rt_expansion
+    ld a, (a)
+    ret
+rt_expansion:
+    dw 0000
+    dw 000f
+    dw 00f0
+    dw 00ff
+    dw 0f00
+    dw 0f0f
+    dw 0ff0
+    dw 0fff
+    dw f000
+    dw f00f
+    dw f0f0
+    dw f0ff
+    dw ff00
+    dw ff0f
+    dw fff0
+    dw ffff
+results_prepare_end:
+    dw 0000

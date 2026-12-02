@@ -1,0 +1,50 @@
+{
+  "SDL3-devel-3.4.0-mingw.tar.gz": {
+    "sha256": "991cb59e28328a3e4598515e181011e5041f5111bae0ec83cca7eedfd25a1f86",
+    "url": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.0/SDL3-devel-3.4.0-mingw.tar.gz"
+  },
+  "binutils-2.28.tar.bz2": {
+    "sha256": "6297433ee120b11b4b0a1c8f3512d7d73501753142ab9e2daa13c5a3edd32a72",
+    "url": "https://ftp.gnu.org/gnu/binutils/binutils-2.28.tar.bz2"
+  },
+  "gcc-7.1.0.tar.gz": {
+    "sha256": "3c187ef42e4cf657eec0ed641aac7f7e46261bcb1cea31b72dcf2dedddbbdea5",
+    "url": "https://ftp.gnu.org/gnu/gcc/gcc-7.1.0/gcc-7.1.0.tar.gz"
+  },
+  "gmp-6.1.0.tar.bz2": {
+    "sha256": "498449a994efeba527885c10405993427995d3f86b8768d8cdf8d9dd7c6b73e8",
+    "url": "https://gcc.gnu.org/pub/gcc/infrastructure/gmp-6.1.0.tar.bz2"
+  },
+  "mpc-1.0.3.tar.gz": {
+    "sha256": "617decc6ea09889fb08ede330917a00b16809b8db88c29c31bfbb49cbf88ecc3",
+    "url": "https://gcc.gnu.org/pub/gcc/infrastructure/mpc-1.0.3.tar.gz"
+  },
+  "mpfr-3.1.4.tar.bz2": {
+    "sha256": "d3103a80cdad2407ed581f3618c4bed04e0c92d1cf771a65ead662cc397f7775",
+    "url": "https://gcc.gnu.org/pub/gcc/infrastructure/mpfr-3.1.4.tar.bz2"
+  },
+  "node.exe": {
+    "sha256": "77bdff912b1c569b3e693fe126f619337c3e9d73dafbc4d0bf1d4f1f6a145761",
+    "url": "https://nodejs.org/dist/v22.15.0/win-x64/node.exe"
+  },
+  "numpy-2.2.6-cp312-cp312-win_amd64.whl": {
+    "sha256": "c1f9540be57940698ed329904db803cf7a402f3fc200bfe599334c9bd84a40b2",
+    "url": "https://files.pythonhosted.org/packages/36/fa/8c9210162ca1b88529ab76b41ba02d433fd54fecaf6feb70ef9f124683f1/numpy-2.2.6-cp312-cp312-win_amd64.whl"
+  },
+  "pillow-13.0.0-cp312-cp312-win_amd64.whl": {
+    "sha256": "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b",
+    "url": "https://files.pythonhosted.org/packages/ff/cd/73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b/pillow-13.0.0-cp312-cp312-win_amd64.whl"
+  },
+  "python-3.12.10-amd64-tcltk.msi": {
+    "sha256": "55c96ffad69b1c834aa52e11b9ce41637a178ba6ad6607e83956044834276e2a",
+    "url": "https://www.python.org/ftp/python/3.12.10/amd64/tcltk.msi"
+  },
+  "python-3.12.10-embed-amd64.zip": {
+    "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+    "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
+  },
+  "sdcc-4.2.0-x64-setup.exe": {
+    "sha256": "443868fe8f6cd26d74c248d3354ccfa9a7a659dbdf38427d11dccbb94cc50c10",
+    "url": "https://downloads.sourceforge.net/project/sdcc/sdcc-win64/4.2.0/sdcc-4.2.0-x64-setup.exe"
+  }
+}

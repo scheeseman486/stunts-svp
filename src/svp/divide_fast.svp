@@ -1,0 +1,64 @@
+# Exact signed 32 / positive 16, quotient fits s16, denominator <= 32000.
+# A holds remainder:quotient throughout the restoring loop. CMP/SUB use the
+# full accumulator; after subtraction the high word fits signed 16. No C/V
+# flags are used (GX does not implement those consistently).
+# Clobbers the same X/Y/r4/r5 and B[da,de] scratch as the reference divider.
+org 0300
+divide:
+    ld y, 0000
+    cmpi 00
+    bra z=1, @divide_zero
+    bra n=0, @absolute
+    mod always, neg
+    ld y, 0001
+absolute:
+    ld x, a
+    ld a, y
+    ld B[da], a
+    ld a, x
+    ld r4, de
+    ld (r4), 0008
+    ld r5, cd
+bit:
+    # Two restoring steps per loop amortize the full-width Z-safe counter.
+    mod always, shl
+    cmp a, (r5)
+    bra n=1, @half_done
+    sub a, (r5)
+    ld y, a
+    ld x, ext7
+    ld a, x
+    addi 01
+    ld ext7, a
+    ld a, y
+half_done:
+    mod always, shl
+    cmp a, (r5)
+    bra n=1, @no_subtract
+    sub a, (r5)
+    ld y, a
+    ld x, ext7
+    ld a, x
+    addi 01
+    ld ext7, a
+    ld a, y
+no_subtract:
+    ld y, a
+    ld x, ext7
+    ld a, (r4)
+    ld ext7, 0000
+    subi 01
+    ld (r4), a
+    ld ext7, x
+    ld a, y
+    bra z=0, @bit
+    ld x, ext7
+    ld ext7, 0000
+    ld r4, da
+    ld a, (r4)
+    cmpi 00
+    ld a, x
+    mod z=0, neg
+    ret
+divide_zero:
+    ret

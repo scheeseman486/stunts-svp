@@ -1,0 +1,881 @@
+# Screen-space Stunts wheel: original Q14 octagon, translated tread silhouette,
+# sidewall and inner rim. B10..35 and A00..2f are private to this expansion.
+# Raster hot edge/span code remains in IRAM; this infrequent setup lives in ROM.
+org c000
+wheel_start:
+    ld r4, 10
+    ld x, 000b
+read:
+    ld (r4+), ext1
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @read
+    ld a, 0001
+    ld B[09], a
+    call always, cc00
+    cmpi 00
+    bra z=1, @cache_miss
+    ld a, 0004
+    ld B[1b], a
+    ret
+cache_miss:
+    ld a, 0000
+    ld B[1b], a
+    ld r4, 15
+    ld a, (r4)
+    ld r4, 13
+    sub a, (r4)
+    ld B[20], a
+    ld r4, 16
+    ld a, (r4)
+    ld r4, 14
+    sub a, (r4)
+    ld B[21], a
+    ld r4, 17
+    ld a, (r4)
+    ld r4, 13
+    sub a, (r4)
+    ld B[22], a
+    ld r4, 18
+    ld a, (r4)
+    ld r4, 14
+    sub a, (r4)
+    ld B[23], a
+    ld a, 0000
+    ld B[24], a
+    call always, @octagon
+    # Inner control vectors are rounded before constructing its perimeter.
+    ld r5, 20
+    ld a, 0004
+    ld B[25], a
+inner:
+    ld x, (r5)
+    ld y, 2500
+    call always, @scale
+    ld (r5+), a
+    ld r4, 25
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @inner
+    ld a, 0020
+    ld B[24], a
+    call always, @octagon
+    ld r4, 19
+    ld a, (r4)
+    ld r4, 13
+    sub a, (r4)
+    ld B[1c], a
+    ld B[29], a
+    ld r4, 1a
+    ld a, (r4)
+    ld r4, 14
+    sub a, (r4)
+    ld B[1d], a
+    ld B[2a], a
+    ld r0, 00
+    ld r1, 10
+    ld a, 0008
+    ld B[25], a
+back:
+    ld a, (r0+)
+    ld r4, 1c
+    add a, (r4+)
+    ld (r1+), a
+    ld a, (r0+)
+    add a, (r4)
+    ld (r1+), a
+    ld r4, 25
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @back
+    # Bound tangent products for a signed 16-bit comparison. Typical chase
+    # wheels need no scaling; large offsets lose only subpixel direction detail.
+normalize:
+    ld r4, 29
+    ld a, (r4)
+    cmpi a, 0011
+    bra n=0, @halve
+    cmpi a, fff0
+    bra n=1, @halve
+    ld r4, 2a
+    ld a, (r4)
+    cmpi a, 0011
+    bra n=0, @halve
+    cmpi a, fff0
+    bra n=0, @normalized
+halve:
+    ld r4, 29
+    ld a, (r4)
+    ld ext7, 0000
+    mod always, shr
+    ld (r4+), a
+    ld a, (r4)
+    ld ext7, 0000
+    mod always, shr
+    ld (r4), a
+    bra always, @normalize
+normalized:
+    ld a, 0000
+    ld B[2b], a
+    ld B[2c], a
+    ld B[2d], a
+    ld B[2e], a
+    ld B[30], a
+    ld r0, 00
+tangent:
+    ld a, (r0+)
+    ld r4, 13
+    sub a, (r4)
+    ld B[34], a
+    ld a, (r0+)
+    ld r4, 14
+    sub a, (r4)
+    ld y, a
+    ld r4, 29
+    ld x, (r4+)
+    ld a, p
+    ld x, (r4)
+    ld r4, 34
+    ld y, (r4)
+    sub a, p
+    ld a, ext7
+    ld ext7, 0000
+    ld B[35], a
+    ld r4, 2b
+    cmp a, (r4)
+    bra n=1, @not_max
+    bra z=1, @not_max
+    ld (r4), a
+    ld r4, 30
+    ld a, (r4)
+    ld B[2d], a
+not_max:
+    ld r4, 35
+    ld a, (r4)
+    ld r4, 2c
+    cmp a, (r4)
+    bra n=0, @not_min
+    ld (r4), a
+    ld r4, 30
+    ld a, (r4)
+    ld B[2e], a
+not_min:
+    ld r4, 30
+    ld a, (r4)
+    addi 02
+    ld (r4), a
+    cmpi 10
+    bra z=0, @tangent
+    call always, cd00
+    ret
+
+# x*y -> rounded signed Q14 in A.high, just like multiply_and_scale.
+scale:
+    ld a, p
+    mod always, shl
+    ld B[28], a
+    ld a, ext7
+    andi a, 8000
+    bra z=1, @round_done
+    ld r4, 28
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+round_done:
+    ld r4, 28
+    ld a, (r4)
+    ld ext7, 0000
+    ret
+
+# Build x and y coordinates from u, .707(u+v), v, .707(v-u), and mirrors.
+octagon:
+    ld a, 0000
+    ld B[26], a
+axis:
+    ld r4, 26
+    ld a, (r4)
+    addi 20
+    ld r4, a
+    ld a, (r4)
+    ld B[30], a
+    ld x, a
+    ld a, r4
+    addi 02
+    ld r4, a
+    ld a, (r4)
+    ld B[32], a
+    add a, x
+    ld x, a
+    ld y, 2d41
+    call always, @scale
+    ld B[31], a
+    ld r4, 32
+    ld a, (r4)
+    ld r4, 30
+    sub a, (r4)
+    ld x, a
+    ld y, 2d41
+    call always, @scale
+    ld B[33], a
+    ld r4, 24
+    ld a, (r4)
+    ld r4, 26
+    add a, (r4)
+    ld r0, a
+    ld r4, 26
+    ld a, (r4)
+    addi 13
+    ld r4, a
+    ld a, (r4)
+    ld B[27], a
+    ld r5, 30
+    ld x, 0004
+positive:
+    ld a, (r5+)
+    ld r4, 27
+    add a, (r4)
+    ld (r0), a
+    ld a, r0
+    addi 02
+    ld r0, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @positive
+    ld r5, 30
+    ld x, 0004
+negative:
+    ld r4, 27
+    ld a, (r4)
+    sub a, (r5+)
+    ld (r0), a
+    ld a, r0
+    addi 02
+    ld r0, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @negative
+    ld r4, 26
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 02
+    bra z=0, @axis
+wheel_octagon_return:
+    ret
+
+# The production horizon overlay and wheel cache directory occupy C200..C5FF.
+org c600
+wheel_next:
+    ld ext7, 0000
+    ld r4, 1b
+    ld a, (r4)
+    cmpi 04
+    bra z=1, @finished
+    addi 01
+    ld (r4), a
+    ld a, 0004
+    ld B[7a], a
+    ld a, 0008
+    ld B[70], a
+    ld r4, 10
+    ld a, (r4)
+    ld B[42], a
+    ld r4, 1b
+    ld a, (r4)
+    cmpi 01
+    bra z=1, @back_disk
+    cmpi 02
+    bra z=1, @bridge
+    cmpi 03
+    bra z=1, @side_disk
+    ld r0, 20
+    ld r4, 12
+    bra always, @disk_color
+side_disk:
+    ld r0, 00
+    ld r4, 11
+disk_color:
+    ld a, (r4)
+    ld B[42], a
+    bra always, @copy_disk
+back_disk:
+    ld r0, 10
+copy_disk:
+    ld r4, 80
+    ld x, 0010
+copy:
+    ld a, (r0+)
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @copy
+    ld a, 0001
+    ret
+bridge:
+    ld a, 0004
+    ld B[70], a
+    ld r4, 2d
+    ld a, (r4)
+    ld r0, a
+    ld r4, 80
+    ld a, (r0+)
+    ld (r4+), a
+    ld a, (r0)
+    ld (r4+), a
+    ld r5, 2e
+    ld a, (r5)
+    ld r0, a
+    ld a, (r0+)
+    ld (r4+), a
+    ld a, (r0)
+    ld (r4+), a
+    ld a, (r5)
+    addi 10
+    ld r0, a
+    ld a, (r0+)
+    ld (r4+), a
+    ld a, (r0)
+    ld (r4+), a
+    ld r5, 2d
+    ld a, (r5)
+    addi 10
+    ld r0, a
+    ld a, (r0+)
+    ld (r4+), a
+    ld a, (r0)
+    ld (r4+), a
+    ld a, 0001
+    ret
+finished:
+    call always, ce00
+    ld a, 0000
+    ld B[09], a
+    ret
+
+# Geometry-side wheel path. Read the six projected controls directly from DRAM;
+# emit a compact job when its conservative perimeter bounds are on screen.
+# Result: 0 invisible, 1 emitted, 2 clipped CPU fallback, 3 capacity error.
+org c800
+wheel_geometry:
+    ld a, 0000
+    ld B[72], a
+    ld B[7b], a
+    ld r6, 60
+control_group:
+    ld r4, 7b
+    ld a, (r4)
+    addi 43
+    ld r4, a
+    ld a, (r4)
+    ld r4, 14
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld a, 0003
+    ld B[7c], a
+control_vertex:
+    ld -, ext2
+    ld -, ext2
+    ld a, ext2
+    ld B[7f], a
+    ld (r6+), ext2
+    ld (r6+), ext2
+    ld a, ext2
+    ld r4, 72
+    or a, (r4)
+    ld (r4), a
+    ld r4, 7c
+    ld a, (r4)
+    cmpi 03
+    bra z=0, @not_center
+    ld r4, 7b
+    ld a, (r4)
+    addi 70
+    ld r5, a
+    ld r4, 7f
+    ld a, (r4)
+    ld (r5), a
+not_center:
+    ld r4, 7c
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @control_vertex
+    ld r4, 7b
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 02
+    bra z=0, @control_group
+    ld r4, 72
+    ld a, (r4)
+    andi 70
+    bra z=0, @invisible
+    ld r4, 62
+    ld a, (r4)
+    ld r4, 60
+    sub a, (r4)
+    ld x, a
+    ld r4, 65
+    ld a, (r4)
+    ld r4, 61
+    sub a, (r4)
+    ld y, a
+    ld a, p
+    ld B[7e], a
+    ld x, ext7
+    ld a, x
+    ld B[7f], a
+    ld r4, 64
+    ld a, (r4)
+    ld r4, 60
+    sub a, (r4)
+    ld x, a
+    ld r4, 63
+    ld a, (r4)
+    ld r4, 61
+    sub a, (r4)
+    ld y, a
+    ld r4, 7e
+    ld a, (r4+)
+    ld ext7, (r4)
+    sub a, p
+    bra n=1, @second_side
+    bra z=1, @second_side
+    ld a, 0060
+    ld B[73], a
+    ld a, 0066
+    ld B[74], a
+    ld r4, 70
+    bra always, @selected
+second_side:
+    ld a, 0066
+    ld B[73], a
+    ld a, 0060
+    ld B[74], a
+    ld r4, 71
+selected:
+    ld a, (r4)
+    ld B[4a], a
+    ld ext7, 0000
+    ld a, 0000
+    ld B[77], a
+bound_axis:
+    ld r4, 77
+    ld a, (r4)
+    cmpi 00
+    ld a, 0100
+    bra z=1, @limit
+    ld a, 00a0
+limit:
+    ld B[7d], a
+    ld r4, 73
+    ld a, (r4)
+    ld r4, 77
+    add a, (r4)
+    ld r5, a
+    ld a, (r5)
+    ld B[78], a
+    ld a, r5
+    addi 02
+    ld r5, a
+    ld a, (r5)
+    ld r4, 78
+    sub a, (r4)
+    bra n=0, @positive_u
+    mod always, neg
+positive_u:
+    ld B[79], a
+    ld a, r5
+    addi 02
+    ld r5, a
+    ld a, (r5)
+    ld r4, 78
+    sub a, (r4)
+    bra n=0, @positive_v
+    mod always, neg
+positive_v:
+    ld r4, 79
+    add a, (r4)
+    addi 02
+    ld B[7a], a
+    ld r4, 78
+    ld a, (r4)
+    ld r4, 7a
+    sub a, (r4)
+    bra n=1, @clipped
+    ld r4, 78
+    ld a, (r4)
+    ld r4, 7a
+    add a, (r4)
+    ld r4, 7d
+    cmp a, (r4)
+    bra n=1, @near_bound
+    bra z=0, @clipped
+near_bound:
+    ld r4, 74
+    ld a, (r4)
+    ld r4, 77
+    add a, (r4)
+    ld r5, a
+    ld a, (r5)
+    ld r4, 7a
+    sub a, (r4)
+    bra n=1, @clipped
+    ld a, (r5)
+    add a, (r4)
+    ld r4, 7d
+    cmp a, (r4)
+    bra n=1, @far_bound
+    bra z=0, @clipped
+far_bound:
+    ld r4, 77
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 02
+    bra z=0, @bound_axis
+    ld r4, 7a
+    ld a, (r4)
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld B[49], a
+    ld r4, 15
+    ld a, (r4)
+    addi 0c
+    ld r4, 1a
+    cmp a, (r4)
+    bra n=1, @fits_command
+    bra z=0, @capacity
+fits_command:
+    ld r4, 16
+    ld a, (r4)
+    addi 05
+    ld r4, 19
+    cmp a, (r4)
+    bra n=1, @fits_record
+    bra z=0, @capacity
+fits_record:
+    ld a, 000c
+    ld B[4b], a
+    ld ext3, 0006
+    ld r4, 42
+    ld ext3, (r4)
+    ld r4, 4e
+    ld ext3, (r4)
+    ld r4, 45
+    ld ext3, (r4)
+    ld r4, 73
+    ld a, (r4)
+    ld r5, a
+    ld x, 0006
+emit_controls:
+    ld ext3, (r5+)
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @emit_controls
+    ld r4, 74
+    ld a, (r4)
+    ld r5, a
+    ld ext3, (r5+)
+    ld ext3, (r5)
+    ld a, 0001
+    ret
+invisible:
+    ld a, 0000
+    ret
+clipped:
+    ld a, 0002
+    ret
+capacity:
+    ld a, 0003
+    ret
+
+# Four 128-word slots at DB00..DCFF: key and bounds in the first 16 words,
+# transparent 16x16 packed masks at +20..+5f. No approximation in cache reuse.
+org cc00
+cache_lookup:
+    ld ext7, 0000
+    ld a, 0000
+    ld B[0c], a
+    ld B[0d], a
+    ld r4, 0a
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    subi 01
+    cmpi 04
+    bra n=0, @cache_absent
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    addi a, db00
+    ld B[0d], a
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld a, ext2
+    cmpi a, f00d
+    bra z=0, @cache_absent
+    ld r5, 10
+    ld x, 000b
+compare_key:
+    ld a, ext2
+    cmp a, (r5+)
+    bra z=0, @cache_absent
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @compare_key
+    ld r5, 36
+    ld (r5+), ext2
+    ld (r5+), ext2
+    ld (r5+), ext2
+    ld (r5), ext2
+    ld r4, 0e
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    call always, cf00
+    ld a, 0001
+    ret
+cache_absent:
+    ld r4, 0f
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld a, 0000
+    ret
+
+org cd00
+cache_prepare:
+    ld r4, 0d
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @prepare_return
+    ld a, 0100
+    ld B[36], a
+    ld a, 00a0
+    ld B[37], a
+    ld a, 0000
+    ld B[38], a
+    ld B[39], a
+    ld r0, 00
+    ld x, 0018
+cache_bounds:
+    ld a, (r0+)
+    ld r4, 36
+    cmp a, (r4)
+    bra n=0, @cache_min_x
+    ld (r4), a
+cache_min_x:
+    ld r4, 38
+    cmp a, (r4)
+    bra n=1, @cache_max_x
+    ld (r4), a
+cache_max_x:
+    ld a, (r0+)
+    ld r4, 37
+    cmp a, (r4)
+    bra n=0, @cache_min_y
+    ld (r4), a
+cache_min_y:
+    ld r4, 39
+    cmp a, (r4)
+    bra n=1, @cache_max_y
+    ld (r4), a
+cache_max_y:
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @cache_bounds
+    ld r4, 36
+    ld a, (r4)
+    andi a, fffc
+    ld (r4), a
+    ld r4, 38
+    ld a, (r4)
+    ld r4, 36
+    sub a, (r4)
+    addi 03
+    mod always, shr
+    mod always, shr
+    ld B[38], a
+    ld ext7, 0000
+    cmpi 00
+    bra z=1, @prepare_return
+    cmpi 05
+    bra n=0, @prepare_return
+    ld r4, 37
+    ld a, (r4)
+    andi a, fffe
+    ld (r4), a
+    ld r4, 39
+    ld a, (r4)
+    ld r4, 37
+    sub a, (r4)
+    ld B[39], a
+    cmpi 00
+    bra z=1, @prepare_return
+    cmpi 11
+    bra n=0, @prepare_return
+    ld r0, 00
+    ld x, 0018
+localize:
+    ld a, (r0)
+    ld r4, 36
+    sub a, (r4+)
+    ld (r0+), a
+    ld a, (r0)
+    sub a, (r4)
+    ld (r0+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @localize
+    ld r4, 01
+    ld a, (r4)
+    ld B[0b], a
+    ld r4, 0d
+    ld a, (r4)
+    addi 20
+    ld B[01], a
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 0040
+clear_mask:
+    ld ext4, 0000
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @clear_mask
+    ld a, 0001
+    ld B[0c], a
+prepare_return:
+    ld ext7, 0000
+    ret
+
+org ce00
+cache_finish:
+    ld r4, 0c
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @finish_return
+    ld r4, 0b
+    ld a, (r4)
+    ld B[01], a
+    ld r4, 0d
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld ext4, f00d
+    ld r5, 10
+    ld x, 000b
+write_key:
+    ld ext4, (r5+)
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @write_key
+    ld r5, 36
+    ld ext4, (r5+)
+    ld ext4, (r5+)
+    ld ext4, (r5+)
+    ld ext4, (r5)
+    call always, cf00
+    ld a, 0000
+    ld B[0c], a
+finish_return:
+    ret
+
+org cf00
+cache_blit:
+    ld ext7, 0000
+    ld a, 0000
+    ld B[3b], a
+blit_row:
+    ld r4, 3b
+    ld a, (r4)
+    mod always, shl
+    ld r4, 0d
+    add a, (r4)
+    addi 20
+    ld B[3d], a
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld r4, 37
+    ld a, (r4)
+    ld r4, 3b
+    add a, (r4)
+    addi a, a000
+    ld a, (a)
+    ld B[3c], a
+    ld r4, 36
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    addi a, a100
+    ld a, (a)
+    ld r4, 3c
+    add a, (r4)
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 4418
+    ld ext4, -
+    ld r4, 38
+    ld a, (r4)
+    ld B[3e], a
+    ld a, ext2
+    ld ext4, a
+    ld r4, 3e
+    ld a, (r4)
+    subi 01
+    bra z=1, @row_done
+    ld a, ext2
+    ld ext4, a
+    ld r4, 3e
+    ld a, (r4)
+    subi 02
+    bra z=1, @row_done
+    # Cell increment is a write mode. Read the next two-pixel-word column
+    # through an ordinary DRAM stream, then retain cell increment for output.
+    ld r4, 3d
+    ld a, (r4)
+    addi 20
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld a, ext2
+    ld ext4, a
+    ld r4, 3e
+    ld a, (r4)
+    subi 03
+    bra z=1, @row_done
+    ld a, ext2
+    ld ext4, a
+row_done:
+    ld r4, 3b
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 39
+    cmp a, (r4)
+    bra z=0, @blit_row
+    ret

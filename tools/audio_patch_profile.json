@@ -1,0 +1,23 @@
+{
+  "description": "Original engine conversion restored; approved skid and crash adaptations retained. Integer control timing remains original.",
+  "SKID": {
+    "registers": {
+      "b0": 55
+    },
+    "level_offsets": [
+      32,
+      9
+    ]
+  },
+  "CRAS": {
+    "registers": {
+      "50": 16,
+      "78": 9,
+      "88": 5
+    },
+    "level_offsets": [
+      0,
+      8
+    ]
+  }
+}

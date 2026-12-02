@@ -1,0 +1,799 @@
+# IRAM raster overlay. Completion returns to the common ROM dispatcher.
+org 0000
+    ld st, 0000
+    ld ext6, f910
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, 0001
+    ld ext6, 9000
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld a, ext1
+    ld r4, 00
+    cmp a, (r4)
+    bra z=0, @error
+    ld a, ext1
+    ld B[01], a
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld a, ext1
+    ld B[02], a
+    ld a, ext1
+    ld B[07], a
+    ld y, ext1
+    ld a, ext1
+    ld B[06], a
+    ld r4, 05
+    ld (r4), y
+    ld x, 00a0
+clear:
+    ld ext4, y
+    # The existing span run writes 62 interior words and one final word.
+    # Together with the first word above this clears one 64-word block,
+    # amortizing the loop over 160 iterations instead of 1280.
+    call always, @span_interior
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @clear
+    ld r4, 07
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @cleared
+    ld r4, 06
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @cleared
+    ld a, 0000
+    ld B[08], a
+sky_row:
+    ld r4, 08
+    ld a, (r4)
+    addi a, a000
+    ld a, (a)
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 4018
+    ld ext4, -
+    ld r4, 07
+    ld y, (r4)
+    ld x, 0008
+sky_words:
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @sky_words
+    ld r4, 08
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 06
+    cmp a, (r4)
+    bra z=0, @sky_row
+cleared:
+    ld a, 0000
+    ld B[09], a
+    ld B[0a], a
+    ld B[0e], a
+    ld B[0f], a
+    ld r4, 02
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @done
+job:
+    ld a, ext1
+    ld B[7a], a
+    cmpi 00
+    bra z=1, @span_job
+    cmpi 02
+    bra z=1, @polygon
+    cmpi 04
+    bra z=1, @polygon
+    cmpi 03
+    bra z=1, @line
+    cmpi 05
+    bra z=1, @line
+    cmpi 06
+    bra z=1, @wheel_begin
+    bra always, @trapezoid
+span_job:
+    ld a, ext1
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 4418
+    ld ext4, -
+    ld a, ext1
+    ld B[04], a
+    ld x, ext1
+    ld y, ext1
+    ld a, ext1
+    ld B[05], a
+    call always, @write_span
+next:
+    ld r4, 09
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @wheel_resume
+    ld r4, 02
+    ld a, (r4)
+    subi 01
+    ld B[02], a
+    bra z=0, @job
+done:
+    ld ext6, dd00
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 0e
+    ld ext4, (r4+)
+    ld ext4, (r4)
+    ld ext6, f910
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, 0000
+    bra always, 04a0
+error:
+    ld a, dead
+    ld B[00], a
+    bra always, 04a0
+write_span:
+    ld ext4, x
+    ld r4, 04
+    ld a, (r4)
+    subi 01
+    bra z=1, @span_return
+    subi 01
+    bra z=1, @last
+    # Interior count is 1..62 for a clipped 256-pixel span. A bounded
+    # computed entry into single-word writes avoids a branch per packed word.
+    bra n=1, @error
+    cmpi 3f
+    bra n=0, @error
+    ld x, a
+    ld a, @last
+    sub a, x
+    ld pc, a
+span_interior:
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+    ld ext4, y
+last:
+    ld r4, 05
+    ld a, (r4)
+    ld ext4, a
+span_return:
+    ret
+
+trapezoid:
+    ld a, 0000
+    ld B[79], a
+    ld r4, 40
+    ld x, 000b
+read_trap:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @read_trap
+    call always, @init_pattern
+trap_row:
+    ld r4, 43
+    ld a, (r4)
+    ld B[53], a
+    ld r4, 47
+    ld a, (r4)
+    ld B[54], a
+    ld r4, 53
+    cmp a, (r4)
+    bra n=0, @row_ordered
+    ld x, a
+    ld a, (r4)
+    ld B[54], a
+    ld a, x
+    ld B[53], a
+row_ordered:
+    ld r4, 54
+    ld a, (r4)
+    ld r4, 53
+    sub a, (r4)
+    bra n=1, @advance_edges
+    bra z=1, @advance_edges
+    # Two row words are selected once per span, not once per pixel.
+    ld r4, 40
+    ld a, (r4)
+    andi 01
+    addi 5b
+    ld r4, a
+    ld a, (r4)
+    ld B[5d], a
+    # Derive first and last packed word indices.
+    ld r4, 53
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    andi a, 003f
+    ld B[50], a
+    addi a, a100
+    ld a, (a)
+    ld B[51], a
+    ld r4, 40
+    ld a, (r4)
+    addi a, a000
+    ld a, (a)
+    ld r4, 51
+    add a, (r4)
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 4418
+    ld ext4, -
+    ld r4, 54
+    ld a, (r4)
+    subi 01
+    ld B[52], a
+    mod always, shr
+    mod always, shr
+    andi a, 003f
+    ld r4, 50
+    sub a, (r4)
+    addi 01
+    ld B[04], a
+    ld r4, 53
+    ld a, (r4)
+    andi 03
+    addi a, a200
+    ld a, (a)
+    ld r4, 5d
+    and a, (r4)
+    ld x, a
+    ld r4, 52
+    ld a, (r4)
+    andi 03
+    addi a, a204
+    ld a, (a)
+    ld r4, 5d
+    and a, (r4)
+    ld B[05], a
+    ld r4, 04
+    ld a, (r4)
+    subi 01
+    bra z=0, @trap_multi
+    ld a, x
+    ld r4, 05
+    and a, (r4)
+    ld x, a
+trap_multi:
+    ld r4, 5d
+    ld y, (r4)
+    call always, @write_span
+advance_edges:
+    ld r4, 44
+    ld a, (r4)
+    ld B[5a], a
+    ld r5, 46
+    add a, (r5)
+    ld (r4), a
+    eori a, ffff
+    ld y, a
+    ld r4, 5a
+    ld a, (r4)
+    and a, (r5)
+    ld x, a
+    ld a, (r4)
+    or a, (r5)
+    and a, y
+    or a, x
+    andi a, 8000
+    bra z=1, @left_no_carry
+    ld r4, 43
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+left_no_carry:
+    ld r4, 43
+    ld a, (r4)
+    ld r5, 45
+    add a, (r5)
+    ld (r4), a
+    ld r4, 48
+    ld a, (r4)
+    ld B[5a], a
+    ld r5, 4a
+    add a, (r5)
+    ld (r4), a
+    eori a, ffff
+    ld y, a
+    ld r4, 5a
+    ld a, (r4)
+    and a, (r5)
+    ld x, a
+    ld a, (r4)
+    or a, (r5)
+    and a, y
+    or a, x
+    andi a, 8000
+    bra z=1, @right_no_carry
+    ld r4, 47
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+right_no_carry:
+    ld r4, 47
+    ld a, (r4)
+    ld r5, 49
+    add a, (r5)
+    ld (r4), a
+    ld r4, 40
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 41
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=1, @next
+    ld r4, 79
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @trap_row
+    bra always, @polygon_edges
+
+polygon:
+    ld a, ext1
+    ld B[70], a
+    mod always, shl
+    ld x, a
+    ld a, ext1
+    ld B[42], a
+    call always, @init_pattern
+    ld r4, 80
+poly_read:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @poly_read
+polygon_loaded:
+    ld a, 00a0
+    ld B[73], a
+    ld a, 0000
+    ld B[74], a
+    ld r6, 00
+    ld r5, 81
+find_top:
+    ld a, (r5+)
+    ld r4, 73
+    cmp a, (r4)
+    bra n=0, @not_top
+    ld B[73], a
+    ld a, r6
+    ld B[72], a
+not_top:
+    ld a, (r5)
+    # r5 now points at next x; reload previous y with the saved pointer.
+    ld a, r5
+    subi 01
+    ld r4, a
+    ld a, (r4)
+    ld r4, 74
+    cmp a, (r4)
+    bra n=1, @not_bottom
+    ld B[74], a
+not_bottom:
+    ld a, r5
+    addi 01
+    ld r5, a
+    ld a, r6
+    addi 01
+    ld r6, a
+    ld r4, 70
+    cmp a, (r4)
+    bra z=0, @find_top
+    ld r4, 73
+    ld a, (r4)
+    ld B[40], a
+    ld x, a
+    ld r4, 74
+    ld a, (r4)
+    sub a, x
+    bra z=1, @next
+    ld B[41], a
+    ld r4, 72
+    ld a, (r4)
+    ld B[75], a
+    ld B[76], a
+    ld a, 0001
+    ld B[79], a
+    ld B[9e], a
+    ld r5, 75
+    ld r6, 43
+    call always, @edge_init
+    ld r4, 93
+    ld a, (r4)
+    ld B[77], a
+    ld a, ffff
+    ld B[9e], a
+    ld r5, 76
+    ld r6, 47
+    call always, @edge_init
+    ld r4, 93
+    ld a, (r4)
+    ld B[78], a
+    bra always, @trap_row
+polygon_edges:
+    ld r4, 40
+    ld a, (r4)
+    ld r4, 77
+    cmp a, (r4)
+    bra z=0, @polygon_edge_b
+    ld a, 0001
+    ld B[9e], a
+    ld r5, 75
+    ld r6, 43
+    call always, @edge_init
+    ld r4, 93
+    ld a, (r4)
+    ld B[77], a
+polygon_edge_b:
+    ld r4, 40
+    ld a, (r4)
+    ld r4, 78
+    cmp a, (r4)
+    bra z=0, @trap_row
+    ld a, ffff
+    ld B[9e], a
+    ld r5, 76
+    ld r6, 47
+    call always, @edge_init
+    ld r4, 93
+    ld a, (r4)
+    ld B[78], a
+    bra always, @trap_row
+edge_init:
+    ld a, r5
+    ld B[9c], a
+    ld a, r6
+    ld B[9d], a
+edge_horizontal:
+    ld r4, 9c
+    ld a, (r4)
+    ld r5, a
+    ld a, (r5)
+    ld B[9f], a
+    ld r4, 9e
+    add a, (r4)
+    bra n=0, @edge_not_negative
+    ld r4, 70
+    add a, (r4)
+edge_not_negative:
+    ld r4, 70
+    cmp a, (r4)
+    bra n=1, @edge_wrapped
+    sub a, (r4)
+edge_wrapped:
+    ld (r5), a
+    ld B[94], a
+    ld r4, 9f
+    ld a, (r4)
+    mod always, shl
+    addi 80
+    ld r4, a
+    ld a, (r4+)
+    ld B[90], a
+    ld a, (r4)
+    ld B[91], a
+    ld r4, 94
+    ld a, (r4)
+    mod always, shl
+    addi 80
+    ld r4, a
+    ld a, (r4+)
+    ld B[92], a
+    ld a, (r4)
+    ld B[93], a
+    ld r4, 91
+    sub a, (r4)
+    bra z=1, @edge_horizontal
+    subi 01
+    ld x, a
+    ld y, 0201
+    ld a, p
+    ld B[9b], a
+    ld y, ext7
+    ld r4, 92
+    ld a, (r4)
+    ld r4, 90
+    sub a, (r4)
+    addi a, 0100
+    ld x, a
+    ld r4, 9b
+    ld a, (r4)
+    ld ext7, y
+    ld y, 0001
+    add a, p
+    addi 02
+    ld x, a
+    ld a, ext7
+    ld ext6, a
+    ld a, 0800
+    add a, x
+    ld ext6, a
+    ld -, ext2
+    ld a, ext2
+    ld B[95], a
+    ld a, ext2
+    ld B[96], a
+    ld x, a
+    ld r4, 95
+    ld a, (r4)
+    ld ext7, x
+    mod always, shr
+    ld r4, 90
+    add a, (r4)
+    ld B[97], a
+    ld x, ext7
+    ld a, x
+    addi a, 7fff
+    ld B[98], a
+    ld a, x
+    andi a, 8000
+    bra z=1, @edge_no_round_carry
+    ld a, x
+    cmpi a, 8000
+    bra z=1, @edge_no_round_carry
+    ld r4, 97
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+edge_no_round_carry:
+    ld ext7, 0000
+    ld r4, 9d
+    ld a, (r4)
+    ld r6, a
+    ld r4, 97
+    ld a, (r4+)
+    ld (r6+), a
+    ld a, (r4)
+    ld (r6+), a
+    ld r4, 95
+    ld a, (r4+)
+    ld (r6+), a
+    ld a, (r4)
+    ld (r6), a
+    ret
+
+line:
+    ld r4, 60
+    ld x, 0005
+line_read:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @line_read
+    ld r4, 60
+    ld a, (r4)
+    ld B[42], a
+    call always, @init_pattern
+    ld r4, 63
+    ld a, (r4)
+    ld r4, 61
+    sub a, (r4)
+    ld y, 0001
+    bra n=0, @line_dx
+    ld y, ffff
+    mod always, neg
+line_dx:
+    ld B[65], a
+    ld a, y
+    ld B[67], a
+    ld r4, 64
+    ld a, (r4)
+    ld r4, 62
+    sub a, (r4)
+    ld y, 0001
+    bra n=0, @line_dy
+    ld y, ffff
+    mod always, neg
+line_dy:
+    ld B[66], a
+    ld a, y
+    ld B[68], a
+    ld r4, 65
+    ld a, (r4+)
+    sub a, (r4)
+    ld B[69], a
+line_pixel:
+    ld r4, 61
+    ld a, (r4)
+    cmpi a, 0100
+    bra n=0, @line_advance
+    mod always, shr
+    mod always, shr
+    andi a, 003f
+    addi a, a100
+    ld a, (a)
+    ld B[50], a
+    ld r4, 62
+    ld a, (r4)
+    cmpi a, 00a0
+    bra n=0, @line_advance
+    addi a, a000
+    ld a, (a)
+    ld r4, 50
+    add a, (r4)
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0418
+    ld ext4, -
+    ld r4, 61
+    ld a, (r4)
+    andi 03
+    addi a, a218
+    ld a, (a)
+    ld y, a
+    ld r4, 62
+    ld a, (r4)
+    andi 01
+    addi 5b
+    ld r4, a
+    ld a, (r4)
+    and a, y
+    ld ext4, a
+line_advance:
+    ld r4, 61
+    ld a, (r4)
+    ld r4, 63
+    cmp a, (r4)
+    bra z=0, @line_continue
+    ld r4, 62
+    ld a, (r4)
+    ld r4, 64
+    cmp a, (r4)
+    bra z=1, @next
+line_continue:
+    ld r4, 69
+    ld a, (r4)
+    mod always, shl
+    ld B[6a], a
+    ld r4, 66
+    add a, (r4)
+    bra n=1, @line_skip_x
+    bra z=1, @line_skip_x
+    ld r4, 69
+    ld a, (r4)
+    ld r4, 66
+    sub a, (r4)
+    ld B[69], a
+    ld r4, 61
+    ld a, (r4)
+    ld r4, 67
+    add a, (r4)
+    ld B[61], a
+line_skip_x:
+    ld r4, 6a
+    ld a, (r4)
+    ld r4, 65
+    cmp a, (r4)
+    bra n=0, @line_pixel
+    ld r4, 69
+    ld a, (r4)
+    ld r4, 65
+    add a, (r4)
+    ld B[69], a
+    ld r4, 62
+    ld a, (r4)
+    ld r4, 68
+    add a, (r4)
+    ld B[62], a
+    bra always, @line_pixel
+
+# Base packed nibbles in B[42]. VR-style checker rows differ by one nibble.
+# Program-ROM lookup A300 swaps the repeated colour pair without a pixel loop.
+init_pattern:
+    ld r4, 42
+    ld a, (r4)
+    ld B[5b], a
+    ld B[5c], a
+    ld r4, 7a
+    ld a, (r4)
+    cmpi 04
+    bra z=1, @checker_pattern
+    cmpi 05
+    bra z=0, @pattern_ready
+checker_pattern:
+    ld r4, 42
+    ld a, (r4)
+    andi ff
+    addi a, a300
+    ld a, (a)
+    ld B[5c], a
+pattern_ready:
+    ret
+
+# The compact wheel command expands in ROM, then shares the hot IRAM edge/span
+# engine. Four sub-polygons consume one sorted primitive and one stream job.
+# Leave space for the bounded span-write run above.
+org 0380
+wheel_begin:
+    call always, c000
+wheel_resume:
+    call always, c600
+    cmpi 00
+    bra z=1, @next
+    call always, @init_pattern
+    bra always, @polygon_loaded

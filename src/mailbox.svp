@@ -1,0 +1,19 @@
+# SSP1601 word addresses. Cartridge code at word 0400 = 68000 byte 000800.
+# ext0 = PM0/status, ext3 = XST, ext4 = PM4, ext6 = PMC.
+org 0400
+init:
+    ld st, 0000
+wait:
+    ld a, ext0
+    andi 02
+    bra z=1, @wait
+    ld a, ext3
+    addi 01
+    ld x, a
+    # DRAM word 180000, no increment: avoids blind-access increment ambiguity.
+    ld ext6, 0000
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, x
+    ld ext3, x
+    bra always, @wait

@@ -1,0 +1,13 @@
+{
+  "format": "opponent-menu-authored-projects-v1",
+  "source": "Saved workshop projects including photo shadows, clipboard, original portraits/timer and local colour cleanup.",
+  "files": {
+    "runtime-0.project.json": "bfebca12f407f7e5cbc2d2d795c55001dcdfd91218c0f26959e7b8d47ce4369a",
+    "runtime-1.project.json": "059c26b1cab5e0cecf530c36de1539b82057211436ca3114a14bbcab3ef16289",
+    "runtime-2.project.json": "5527c4fef99668a818e554587387aa4b8def697a80abdfcfceff17477aaf59db",
+    "runtime-3.project.json": "bd9dbc4f7978732ba45e81218d656b33a5c7e4d1ad719d824f4160f31ca79d85",
+    "runtime-4.project.json": "7d2bf306413a6ac248743d6e92aa36bd1e4051b59f215a97a0f70e3a3e407d49",
+    "runtime-5.project.json": "2b27e5b411077eddc5962ad1455d95804330dc20b731cb05eaee6f09ae46b824",
+    "runtime-6.project.json": "590679af13e1e94fc3dd94b1edaee5225fd1dde97333819cc81a4f43e0caf644"
+  }
+}

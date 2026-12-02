@@ -1,0 +1,398 @@
+# Exact lossless tile dictionary, separate IRAM overlay after raster completion.
+# Completed pixel bank: 0000/2800 words, 640 tiles of 16 words.
+# Full hidden/visible name-map snapshots: 5000/5500 (1280 words each).
+# Collision links: 5A00..5C7F. A[00..7F]: heads; A[90..9F]: exact last tile.
+# Zero terminates chains; stored dictionary indices are plus one.
+org 0000
+    ld st, 0000
+    ld ext7, 0000
+    ld ext6, f920
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld a, ext1
+    ld B[01], a
+    ld B[02], a
+    cmpi 00
+    bra z=1, @map_zero
+    ld a, 5520
+    ld B[09], a
+    ld a, 0280
+    ld B[0c], a
+    ld a, 5000
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld ext6, 5500
+    bra always, @map_copy
+map_zero:
+    ld a, 5000
+    ld B[09], a
+    ld a, 0000
+    ld B[0c], a
+    ld ext6, 5500
+    ld ext6, 0818
+    ld -, ext1
+    ld ext6, 5000
+map_copy:
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 00a0
+copy_names:
+    ld a, ext1
+    ld ext4, a
+    ld a, ext1
+    ld ext4, a
+    ld a, ext1
+    ld ext4, a
+    ld a, ext1
+    ld ext4, a
+    ld a, ext1
+    ld ext4, a
+    ld a, ext1
+    ld ext4, a
+    ld a, ext1
+    ld ext4, a
+    ld a, ext1
+    ld ext4, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @copy_names
+    ld r4, 01
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext4
+    ld a, 0000
+    ld B[03], a
+    ld B[04], a
+    ld a, ffff
+    ld B[0a], a
+    ld r0, 00
+    ld x, 0080
+clear_heads:
+    ld a, 0000
+    ld (r0+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @clear_heads
+tile:
+    ld ext7, 0000
+    ld r4, 0a
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=1, @load_tile
+    ld r0, 90
+# Exact last-tile cache: compare every word, without hashing or DRAM lookups.
+previous_tile:
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld a, (r0+)
+    cmp a, ext4
+    bra z=0, @load_tile
+    ld r4, 0a
+    ld a, (r4)
+    ld B[07], a
+    bra always, @save_name
+load_tile:
+    ld r4, 02
+    ld a, (r4)
+    addi 10
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext4
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld r0, 90
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld (r0+), ext1
+    ld a, 0000
+    ld r0, 90
+read_tile:
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    mod always, shl
+    add a, (r0+)
+    ld x, a
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    eor a, x
+    andi 7f
+    ld ext7, 0000
+    ld B[08], a
+    ld r0, a
+    ld a, (r0)
+candidate:
+    ld B[07], a
+    cmpi 00
+    bra z=1, @unique
+    subi 01
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld r0, 90
+compare:
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    ld a, ext1
+    cmp a, (r0+)
+    bra z=0, @different
+    bra always, @save_name
+different:
+    ld r4, 07
+    ld a, (r4)
+    addi a, 59ff
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    bra always, @candidate
+unique:
+    ld r4, 03
+    ld a, (r4)
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld r0, 90
+copy_tile:
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld ext4, (r0+)
+    ld r4, 03
+    ld a, (r4)
+    addi a, 5a00
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 08
+    ld a, (r4)
+    ld r0, a
+    ld ext4, (r0)
+    ld r5, 03
+    ld a, (r5)
+    addi 01
+    ld (r5), a
+    ld (r0), a
+    ld B[07], a
+save_name:
+    ld r4, 07
+    ld a, (r4)
+    ld B[0a], a
+    ld r4, 09
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 07
+    ld a, (r4)
+    subi 01
+    ld r4, 0c
+    add a, (r4)
+    ld ext2, a
+    ld r4, 04
+    ld a, (r4)
+    andi 01
+    bra z=1, @next_bottom
+    ld a, (r4)
+    andi 3f
+    cmpi 3f
+    bra z=1, @next_pair
+    ld r4, 09
+    ld a, (r4)
+    subi 3f
+    bra always, @name_cursor
+next_pair:
+    ld r4, 09
+    ld a, (r4)
+    addi 21
+    bra always, @name_cursor
+next_bottom:
+    ld r4, 09
+    ld a, (r4)
+    addi 40
+name_cursor:
+    ld (r4), a
+    ld r4, 02
+    ld a, (r4)
+    addi 10
+    ld (r4), a
+    ld r4, 04
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi a, 0280
+    bra z=0, @tile
+    ld ext6, f921
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 03
+    ld ext2, (r4)
+    ld ext6, f910
+    ld ext6, 0018
+    ld ext2, -
+    ld ext2, 0000
+    ld st, 0000
+    ld ext7, 0000
+    bra always, 04a0

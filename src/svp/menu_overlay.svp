@@ -1,0 +1,33 @@
+# Car/menu drawing uses overlay ID 9; the editor retains its original ID 7.
+# Distinct cache IDs prevent stale IRAM across the ownership handoff.
+org 3000
+menu_overlay:
+    ld st, 0020
+    ld ext6, f9e0
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    andi a, 4000
+    bra z=0, @results_overlay
+    ld ext6, f9e0
+    ld ext6, 0018
+    ld -, ext1
+    ld a, ext1
+    andi a, 8000
+    bra z=1, @editor_overlay
+    ld a, 1800
+    ld B[fd], a
+    ld st, 0000
+    ld a, 0009
+    ret
+editor_overlay:
+    ld a, e800
+    ld B[fd], a
+    ld st, 0000
+    ld a, 0007
+    ret
+results_overlay:
+    ld a, stack
+    bra always, 4000
+menu_overlay_end:
+    dw 0000

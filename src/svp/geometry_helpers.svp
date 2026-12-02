@@ -1,0 +1,294 @@
+# Exact integer viewport clipping. This cold helper runs from program ROM;
+# transform, visible triangles and raster hot loops stay in IRAM.
+# Input/output: polygon in RAM A[40], count B[4f]. Work: B[c0..ef].
+org b000
+clip:
+    ld r0, 00
+    ld (r0), b3f0
+    ld a, 0040
+    ld B[ca], a
+    ld a, 0060
+    ld B[cb], a
+    ld a, 0004
+    ld B[cf], a
+plane:
+    ld r1, 00
+    ld a, ((r1))
+    ld B[c0], a
+    ld a, ((r1))
+    ld B[c1], a
+    ld a, ((r1))
+    ld B[c2], a
+    ld r4, ca
+    ld a, (r4+)
+    ld r0, a
+    ld a, (r4)
+    ld r2, a
+    ld r4, 4f
+    ld a, (r4)
+    ld B[ce], a
+    ld a, 0000
+    ld B[cc], a
+edge:
+    ld a, (r0+)
+    ld B[c3], a
+    ld a, (r0+)
+    ld B[c4], a
+    ld a, r0
+    ld r1, a
+    ld r4, ce
+    ld a, (r4)
+    cmpi 01
+    bra z=0, @next_vertex
+    ld r4, ca
+    ld a, (r4)
+    ld r1, a
+next_vertex:
+    ld a, (r1+)
+    ld B[c5], a
+    ld a, (r1)
+    ld B[c6], a
+    ld r4, c0
+    ld a, (r4)
+    addi c3
+    ld r4, a
+    ld a, (r4)
+    call always, @inside
+    ld B[c7], a
+    ld r4, c0
+    ld a, (r4)
+    addi c5
+    ld r4, a
+    ld a, (r4)
+    call always, @inside
+    ld B[c8], a
+    ld r4, c7
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @no_original
+    ld r4, c3
+    ld a, (r4+)
+    ld (r2+), a
+    ld a, (r4)
+    ld (r2+), a
+    ld r4, cc
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+no_original:
+    ld r4, c7
+    ld a, (r4+)
+    cmp a, (r4)
+    call z=0, @intersection
+    ld r4, ce
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @edge
+    ld r4, cc
+    ld a, (r4)
+    ld B[4f], a
+    cmpi 00
+    bra z=1, @clip_return
+    ld r4, ca
+    ld x, (r4+)
+    ld a, (r4)
+    ld B[ca], a
+    ld a, x
+    ld B[cb], a
+    ld r4, cf
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @plane
+clip_return:
+    ret
+inside:
+    ld r4, c1
+    sub a, (r4)
+    bra n=1, @negative
+    bra z=1, @yes
+    ld r4, c2
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @yes
+    bra always, @no
+negative:
+    ld r4, c2
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @yes
+no:
+    ld a, 0000
+    ret
+yes:
+    ld a, 0001
+    ret
+intersection:
+    ld r4, c0
+    ld a, (r4)
+    addi c3
+    ld r4, a
+    ld x, (r4)
+    ld a, r4
+    addi 02
+    ld r4, a
+    ld a, (r4)
+    sub a, x
+    bra n=0, @canonical
+    mod always, neg
+    ld B[cd], a
+    ld r4, c3
+    ld x, (r4)
+    ld r4, c5
+    ld a, (r4)
+    ld B[c3], a
+    ld a, x
+    ld B[c5], a
+    ld r4, c4
+    ld x, (r4)
+    ld r4, c6
+    ld a, (r4)
+    ld B[c4], a
+    ld a, x
+    ld B[c6], a
+    bra always, @ordered
+canonical:
+    ld B[cd], a
+ordered:
+    ld r4, c0
+    ld a, (r4)
+    eori 01
+    addi c3
+    ld r4, a
+    ld a, (r4)
+    ld B[c9], a
+    ld x, a
+    ld a, r4
+    addi 02
+    ld r4, a
+    ld a, (r4)
+    sub a, x
+    ld x, a
+    ld r4, c0
+    ld a, (r4)
+    addi c3
+    ld r4, a
+    ld y, (r4)
+    ld r4, c1
+    ld a, (r4)
+    sub a, y
+    ld y, a
+    ld a, p
+    mod always, shr
+    call always, b200
+    ld r4, c9
+    add a, (r4)
+    ld x, a
+    ld r4, c0
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @clip_y
+    ld r4, c1
+    ld a, (r4)
+    ld (r2+), a
+    ld (r2+), x
+    bra always, @intersection_done
+clip_y:
+    ld (r2+), x
+    ld r4, c1
+    ld a, (r4)
+    ld (r2+), a
+intersection_done:
+    ld r4, cc
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ret
+
+# Signed 32/positive 16 division, truncating toward zero. Quotient fits s16.
+# A is full numerator; denominator B[cd]. Output AH with AL cleared.
+org b200
+divide:
+    ld y, 0000
+    cmpi 00
+    bra n=0, @absolute
+    mod always, neg
+    ld y, 0001
+absolute:
+    ld B[db], a
+    ld x, ext7
+    ld a, x
+    ld B[dc], a
+    ld a, y
+    ld B[da], a
+    ld ext7, 0000
+    ld a, 0010
+    ld B[de], a
+bit:
+    ld r4, dc
+    ld a, (r4)
+    ld y, 0000
+    cmpi 00
+    bra n=0, @bit_zero
+    ld y, 0001
+bit_zero:
+    mod always, shl
+    ld (r4), a
+    ld r4, db
+    ld a, (r4)
+    mod always, shl
+    add a, y
+    ld (r4), a
+    ld r5, cd
+    cmp a, (r5)
+    bra n=1, @no_subtract
+    sub a, (r5)
+    ld (r4), a
+    ld r4, dc
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+no_subtract:
+    ld r4, de
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @bit
+    ld r4, dc
+    ld x, (r4)
+    ld r4, da
+    ld a, (r4)
+    cmpi 00
+    ld a, x
+    mod z=0, neg
+    ret
+
+org b300
+clamp:
+    ld ext7, 0000
+    cmpi 00
+    bra n=1, @clamp_negative
+    cmpi a, 3e81
+    bra n=1, @clamp_return
+    ld a, 3e80
+    ret
+clamp_negative:
+    cmpi a, c180
+    bra n=0, @clamp_return
+    ld a, c180
+clamp_return:
+    ret
+org b3f0
+dw 0000
+dw 0000
+dw 0000
+dw 0000
+dw 0100
+dw 0001
+dw 0001
+dw 0000
+dw 0000
+dw 0001
+dw 00a0
+dw 0001

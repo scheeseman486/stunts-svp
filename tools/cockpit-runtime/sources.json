@@ -1,0 +1,18 @@
+{
+  "src/game.c": {
+    "patch": "game.c.patch",
+    "base_sha256": "b0c4ee45280c838e88576b21759557a878063a939281cad8bd6dc6f1805b4ea9"
+  },
+  "src/genesis.c": {
+    "patch": "genesis.c.patch",
+    "base_sha256": "acbe81434654626dc290241cf21e048ae44f6c2a2d5414108fa45f059833cfac"
+  },
+  "src/engine/background.h": {
+    "patch": "engine-background.h.patch",
+    "base_sha256": "cc04a928014afb1bfab7187d1abe4a4b9332ebdbfaadfd3f97a8acf349f8169a"
+  },
+  "src/engine/geometry.c": {
+    "patch": "engine-geometry.c.patch",
+    "base_sha256": "7fb12ae38e6f62e48e3a98f7f128ba703c986feb7b3f22013c87506a28c18577"
+  }
+}

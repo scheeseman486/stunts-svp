@@ -1,0 +1,47 @@
+# Shared, bounded sixteen-word UI row predictor. A=global UI ID;
+# PM4=destination. PM0 reads the bank-1 directory and literal stream.
+ui_tile_decode:
+    ld ext6, a
+    ld ext6, 0801
+    ld -, ext0
+    ld a, ext0
+    ld ext6, a
+    ld ext6, 0801
+    ld -, ext0
+    ld a, ext0
+    ld B[20], a
+    ld a, 0000
+    ld B[21], a
+    ld B[22], a
+    ld a, 0010
+    ld B[23], a
+ui_word:
+    ld r4, 20
+    ld a, (r4)
+    andi a, 8000
+    bra z=1, @ui_repeat_row
+    ld a, ext0
+    bra always, @ui_emit
+ui_repeat_row:
+    ld r4, 21
+    ld a, (r4)
+ui_emit:
+    ld B[24], a
+    ld ext4, a
+    ld r4, 22
+    ld a, (r4)
+    ld B[21], a
+    ld r4, 24
+    ld a, (r4)
+    ld B[22], a
+    ld r4, 20
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    ld (r4), a
+    ld r4, 23
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_word
+    ret

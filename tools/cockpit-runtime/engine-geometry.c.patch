@@ -1,0 +1,35 @@
+--- src/engine/geometry.c
++++ cockpit/src/engine/geometry.c
+@@ -705,6 +705,9 @@
+     s16 cp = cosine(camera->pitch), sp = trig(camera->pitch);
+     static Background cached_background;
+     static u16 cached_pitch, cached_roll, cached_focal, cached_yaw, cached_detail, background_valid;
++#ifdef PLAY_COCKPIT
++    static u16 cached_screen_top;
++#endif
+     u16 roll = camera->roll & 1023;
+     s16 cr = cosine(roll), sr = trig(roll);
+     *stats = zero;
+@@ -734,7 +737,11 @@
+     }
+     if (!background_valid || cached_pitch != camera->pitch || cached_roll != roll ||
+         cached_focal != camera->focal || cached_yaw != camera->yaw ||
+-        cached_detail != camera->background_detail) {
++        cached_detail != camera->background_detail
++#ifdef PLAY_COCKPIT
++        || cached_screen_top != cockpit_screen_top
++#endif
++        ) {
+         background_update(&cached_background, camera->background_detail, camera->yaw, cp, sp, cr,
+                           sr, camera->focal);
+         cached_yaw = camera->yaw;
+@@ -742,6 +749,9 @@
+         cached_pitch = camera->pitch;
+         cached_roll = roll;
+         cached_focal = camera->focal;
++#ifdef PLAY_COCKPIT
++        cached_screen_top = cockpit_screen_top;
++#endif
+         background_valid = 1;
+     }
+     stats->background = &cached_background;

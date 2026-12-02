@@ -1,0 +1,969 @@
+# Four-mode portrait reconstruction. Packed key indices use DRAM 0000..167F;
+# word-decoded pose records use 3000..43FF. Canonical maps/dictionary are
+# at 5000..C7EF. UI is restored after reconstruction. B40..63 are preserved.
+org 0000
+block_wait:
+    ld st, 0000
+    ld ext7, 0000
+    ld a, ext0
+    andi 02
+    bra z=1, @block_wait
+    ld a, ext3
+    ld B[00], a
+    andi a, 0040
+    bra z=0, 0500
+    ld st, 0020
+    ld ext6, fc10
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    cmpi 01
+    bra z=1, @prefix_ids
+    cmpi 02
+    bra z=1, @ui_gather
+    # Config: opcode, map pointer, width, height, kind (0 delta,1 key,2 raw),
+    # literal byte offset, payload end word, tile width, plane cells.
+    ld a, ext1
+    ld B[93], a
+    ld a, ext1
+    ld B[94], a
+    ld a, ext1
+    ld B[95], a
+    ld a, ext1
+    ld B[98], a
+    ld a, ext1
+    ld B[99], a
+    ld a, ext1
+    ld B[c3], a
+    ld a, ext1
+    ld B[96], a
+    ld a, ext1
+    ld B[97], a
+    ld a, ext1
+    ld B[a4], a
+    ld a, ext1
+    ld B[ca], a
+    ld a, 3000
+    ld B[9a], a
+    ld a, 0000
+    ld B[9c], a
+    ld B[c1], a
+    ld B[90], a
+    ld B[91], a
+    ld B[92], a
+    ld r4, 99
+    ld a, (r4)
+    andi a, fffe
+    mod always, shr
+    addi a, 3000
+    ld B[c0], a
+    ld r4, 99
+    ld a, (r4)
+    andi 01
+    bra z=1, @literal_ready
+    ld r4, c0
+    ld a, (r4)
+    call always, @bdread
+    andi a, 00ff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld B[c2], a
+    ld a, 0008
+    ld B[c1], a
+    ld r4, c0
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+literal_ready:
+    ld r4, 98
+    ld a, (r4)
+    cmpi 02
+    bra z=0, @block_next
+    ld x, (r4)
+    ld r4, 94
+    ld x, (r4+)
+    ld y, (r4)
+    ld a, p
+    ld a, ext7
+    andi a, ffff
+    mod always, shr
+    mod always, shr
+    andi a, ffff
+    ld B[9e], a
+    ld a, 0000
+    ld B[9f], a
+raw_key:
+    ld a, 0005
+    call always, @bits
+    cmpi a, 001f
+    bra n=0, @block_error
+    ld B[a9], a
+    ld a, 0005
+    call always, @bits
+    cmpi a, 001f
+    bra n=0, @block_error
+    ld y, a
+    ld r4, a9
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    add a, y
+    ld x, a
+    ld r4, 9f
+    ld a, (r4)
+    call always, @bdwrite
+    ld r4, 9f
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 9e
+    cmp a, (r4)
+    bra z=0, @raw_key
+block_next:
+    ld a, 0000
+    ld B[a6], a
+    call always, @map_offset
+    ld r4, 98
+    ld a, (r4)
+    cmpi 02
+    bra z=1, @reference_block
+    call always, @mode
+    cmpi 00
+    bra z=1, @reference_block
+    cmpi a, 4000
+    bra z=1, @solid_block
+    cmpi a, 8000
+    bra z=1, @two_block
+    ld r0, 80
+    ld a, 0010
+    ld B[9e], a
+literal_block:
+    ld a, 0005
+    call always, @bits
+    cmpi a, 001f
+    bra n=0, @block_error
+    ld (r0+), a
+    ld r4, 9e
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @literal_block
+    bra always, @filled_block
+solid_block:
+    ld a, 0008
+    call always, @bits
+    cmpi a, 001f
+    bra n=0, @block_error
+    ld r0, 80
+    ld x, 0010
+solid_fill:
+    ld (r0+), a
+    ld y, a
+    ld a, x
+    subi 01
+    ld x, a
+    ld a, y
+    cmpi a, 0000
+    # Counter flags, rather than colour flags, control the loop.
+    ld a, x
+    cmpi 00
+    ld a, y
+    bra z=0, @solid_fill
+    bra always, @filled_block
+two_block:
+    ld a, 0008
+    call always, @bits
+    ld B[9f], a
+    ld a, 0008
+    call always, @bits
+    ld B[a0], a
+    ld a, 0010
+    call always, @bits
+    ld B[a1], a
+    ld a, 0010
+    ld B[9e], a
+    ld r0, 80
+two_fill:
+    ld r4, a1
+    ld a, (r4)
+    andi a, 8000
+    ld r4, 9f
+    bra z=1, @two_colour
+    ld r4, a0
+two_colour:
+    ld a, (r4)
+    cmpi a, 001f
+    bra n=0, @block_error
+    ld (r0+), a
+    ld r4, a1
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    ld (r4), a
+    ld r4, 9e
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @two_fill
+    bra always, @filled_block
+reference_block:
+    ld r4, 98
+    ld a, (r4)
+    cmpi 01
+    bra z=1, @block_error
+    cmpi 02
+    bra z=1, @reference_load
+    ld a, 0000
+    ld B[aa], a
+    ld r4, a5
+    ld a, (r4)
+    ld B[a7], a
+reference_compare:
+    ld r4, a7
+    ld a, (r4)
+    ld r4, 93
+    add a, (r4)
+    call always, @bdread
+    ld B[a8], a
+    ld r4, a7
+    ld a, (r4)
+    ld r4, a4
+    add a, (r4)
+    call always, @bdread
+    ld r4, a8
+    cmp a, (r4)
+    bra z=0, @reference_different
+    ld r4, aa
+    ld a, (r4)
+    addi 01
+    ld r4, a6
+    add a, (r4)
+    ld (r4), a
+reference_different:
+    ld r4, aa
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 02
+    bra z=1, @reference_compared
+    ld r4, a7
+    ld a, (r4)
+    ld r4, 97
+    add a, (r4)
+    ld B[a7], a
+    bra always, @reference_compare
+reference_compared:
+    ld r4, a6
+    ld a, (r4)
+    cmpi 03
+    bra z=1, @block_advance
+reference_load:
+    ld r0, 80
+    call always, @key_address
+    ld B[a2], a
+    ld a, 0004
+    ld B[a3], a
+ref_row:
+    ld r4, a2
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    call always, @unpack_pair
+    ld a, ext1
+    call always, @unpack_pair
+    ld r4, 94
+    ld a, (r4)
+    mod always, shr
+    andi a, ffff
+    ld r4, a2
+    add a, (r4)
+    ld (r4), a
+    ld r4, a3
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ref_row
+filled_block:
+    ld r4, 98
+    ld a, (r4)
+    cmpi 01
+    bra z=0, @scatter
+    call always, @key_address
+    ld B[a2], a
+    ld a, 0004
+    ld B[a3], a
+    ld r0, 80
+save_row:
+    ld r4, a2
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    call always, @pack_pair
+    ld ext4, a
+    call always, @pack_pair
+    ld ext4, a
+    ld r4, 94
+    ld a, (r4)
+    mod always, shr
+    andi a, ffff
+    ld r4, a2
+    add a, (r4)
+    ld (r4), a
+    ld r4, a3
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @save_row
+scatter:
+    ld a, 0000
+    ld B[aa], a
+plane_next:
+    ld r4, aa
+    ld a, (r4)
+    cmpi 00
+    ld r4, a6
+    ld a, (r4)
+    bra z=1, @skip_plane0
+    andi 02
+    bra always, @skip_test
+skip_plane0:
+    andi 01
+skip_test:
+    cmpi 00
+    bra z=0, @plane_advance
+    ld r4, a5
+    ld a, (r4)
+    ld r4, 93
+    add a, (r4)
+    ld B[ab], a
+    ld r4, aa
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @plane_map
+    ld r4, ab
+    ld a, (r4)
+    ld r4, 97
+    add a, (r4)
+    ld B[ab], a
+plane_map:
+    ld r4, ab
+    ld a, (r4)
+    call always, @bdread
+    ld B[ae], a
+    andi a, 07ff
+    cmpi 00
+    bra z=1, @plane_advance
+    call always, @quad_known
+    cmpi 00
+    bra z=0, @plane_advance
+    ld r4, ae
+    ld a, (r4)
+    andi a, 07ff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    addi a, 5000
+    ld B[af], a
+    ld a, 0000
+    ld B[ac], a
+scatter_row:
+    ld r4, ac
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    addi a, 0080
+    ld r0, a
+    ld r4, ae
+    ld a, (r4)
+    andi a, 0800
+    bra z=1, @row_begin
+    ld a, r0
+    addi 03
+    ld r0, a
+row_begin:
+    ld a, 0000
+    ld B[b0], a
+    ld a, 0004
+    ld B[b1], a
+pack_pixel:
+    ld a, (r0+)
+    ld y, a
+    ld r4, ae
+    ld a, (r4)
+    andi a, 0800
+    bra z=1, @pixel_forward
+    ld a, r0
+    subi 02
+    ld r0, a
+pixel_forward:
+    ld r4, aa
+    ld a, (r4)
+    cmpi 00
+    ld a, y
+    bra z=1, @pixel_plane0
+    subi 0f
+    bra n=1, @pixel_zero
+pixel_plane0:
+    cmpi a, 0010
+    bra n=1, @pixel_ready
+pixel_zero:
+    ld a, 0000
+pixel_ready:
+    ld y, a
+    ld r4, b0
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    add a, y
+    ld (r4), a
+    ld r4, b1
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @pack_pixel
+    ld r4, 91
+    ld a, (r4)
+    ld r4, ac
+    add a, (r4)
+    andi 07
+    ld B[b2], a
+    ld r4, ae
+    ld a, (r4)
+    andi a, 1000
+    bra z=1, @canonical_row
+    ld a, 0007
+    ld r4, b2
+    sub a, (r4)
+    ld B[b2], a
+canonical_row:
+    ld r4, b2
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    ld r4, af
+    add a, (r4)
+    ld B[b2], a
+    ld r4, 90
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    andi 01
+    ld B[b3], a
+    ld r4, ae
+    ld a, (r4)
+    andi a, 0800
+    bra z=1, @canonical_half
+    ld r4, b3
+    ld a, (r4)
+    eori a, 0001
+    ld (r4), a
+canonical_half:
+    ld r4, b3
+    ld a, (r4)
+    ld r4, b2
+    add a, (r4)
+    ld r4, b0
+    ld x, (r4)
+    call always, @bdwrite
+    ld r4, ac
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 04
+    bra z=0, @scatter_row
+plane_advance:
+    ld r4, aa
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 02
+    bra z=0, @plane_next
+block_advance:
+    ld a, fffe
+    call always, @bdread
+    andi a, ffff
+    ld r4, ca
+    cmp a, (r4)
+    bra z=0, @block_finish
+    ld r4, 90
+    ld a, (r4)
+    addi 04
+    ld (r4), a
+    ld r4, 94
+    cmp a, (r4)
+    bra z=0, @block_next
+    ld a, 0000
+    ld B[90], a
+    ld r4, 94
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    ld r4, 92
+    add a, (r4)
+    ld (r4), a
+    ld r4, 91
+    ld a, (r4)
+    addi 04
+    ld (r4), a
+    ld r4, 95
+    cmp a, (r4)
+    bra z=0, @block_next
+block_finish:
+    ld st, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld ext3, a
+    bra always, @block_wait
+map_offset:
+    ld r4, 91
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    ld x, a
+    ld r4, 96
+    ld y, (r4)
+    ld a, p
+    ld a, ext7
+    andi a, ffff
+    mod always, shr
+    ld B[ab], a
+    ld r4, 90
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, ffff
+    ld r4, ab
+    add a, (r4)
+    ld B[a5], a
+    ret
+key_address:
+    ld r4, 90
+    ld a, (r4)
+    ld r4, 92
+    add a, (r4)
+    andi a, ffff
+    mod always, shr
+    andi a, ffff
+    ret
+mode:
+    ld r4, 9c
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @mode_ready
+    ld r4, 9a
+    ld a, (r4)
+    call always, @bdread
+    ld B[9b], a
+    ld r4, 9a
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld a, 0008
+    ld B[9c], a
+mode_ready:
+    ld r4, 9c
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    ld r4, 9b
+    ld a, (r4)
+    andi a, c000
+    ld B[9d], a
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    ld (r4), a
+    ld r4, 9d
+    ld a, (r4)
+    ret
+# Literal bit reader. C0 address, C1 bits left, C2 shift register, C3 limit.
+bits:
+    andi a, ffff
+    cmpi 08
+    bra z=1, @byte_value
+    cmpi 10
+    bra z=1, @word_value
+    ld B[c4], a
+    ld r4, c1
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @five_available
+    call always, @refill
+    ld r4, c1
+    ld a, (r4)
+five_available:
+    cmpi 05
+    bra n=1, @slow_bits
+    ld r4, c2
+    ld a, (r4)
+    andi a, f800
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 001f
+    ld B[c5], a
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld (r4), a
+    ld r4, c1
+    ld a, (r4)
+    subi 05
+    ld (r4), a
+    ld r4, c5
+    ld a, (r4)
+    ret
+slow_bits:
+    ld a, 0000
+    ld B[c5], a
+bit_next:
+    ld r4, c1
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @bit_ready
+    call always, @refill
+bit_ready:
+    ld r4, c2
+    ld a, (r4)
+    andi a, 8000
+    ld y, 0000
+    bra z=1, @bit_zero
+    ld y, 0001
+bit_zero:
+    ld r4, c5
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    add a, y
+    ld (r4), a
+    ld r4, c2
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    ld (r4), a
+    ld r4, c1
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    ld r4, c4
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @bit_next
+    ld r4, c5
+    ld a, (r4)
+    ret
+refill:
+    ld r4, c0
+    ld a, (r4)
+    ld r4, c3
+    cmp a, (r4)
+    bra n=0, @block_error
+    call always, @bdread
+    ld B[c2], a
+    ld r4, c0
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld a, 0010
+    ld B[c1], a
+    ret
+byte_value:
+    ld r4, c1
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @byte_ready
+    call always, @refill
+byte_ready:
+    ld r4, c2
+    ld a, (r4)
+    andi a, ff00
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 00ff
+    ld B[c7], a
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld (r4), a
+    ld r4, c1
+    ld a, (r4)
+    subi 08
+    ld (r4), a
+    ld r4, c7
+    ld a, (r4)
+    ret
+word_value:
+    call always, @byte_value
+    ld B[c6], a
+    call always, @byte_value
+    ld x, a
+    ld r4, c6
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    add a, x
+    ret
+pack_pair:
+    ld a, (r0+)
+    andi a, 00ff
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld B[a9], a
+    ld a, (r0+)
+    ld r4, a9
+    add a, (r4)
+    ret
+unpack_pair:
+    ld B[a9], a
+    andi a, ff00
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 00ff
+    ld (r0+), a
+    ld r4, a9
+    ld a, (r4)
+    andi a, 00ff
+    ld (r0+), a
+    ret
+bdread:
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld a, ext2
+    ret
+bdwrite:
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, x
+    ret
+# INCLUDE_PORTRAIT_UI
+block_error:
+    ld st, 0000
+    ld ext3, 01ad
+block_error_halt:
+    bra always, @block_error_halt
+block_iram_end:
+org 2c00
+prefix_ids:
+    ld a, ext1
+    ld B[90], a
+    ld a, ext1
+    ld B[91], a
+    ld a, 0000
+    ld B[92], a
+prefix_loop:
+    ld r4, 90
+    ld a, (r4)
+    call always, @bdread
+    ld r4, 92
+    add a, (r4)
+    ld (r4), a
+    ld x, a
+    ld r4, 90
+    ld a, (r4)
+    call always, @bdwrite
+    ld r4, 90
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 91
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @prefix_loop
+    bra always, @block_finish
+ui_gather:
+    # Config: opcode, local-ID ROM low/mode, count. Output is local UI order.
+    ld a, ext1
+    ld B[90], a
+    ld a, ext1
+    ld B[91], a
+    ld a, ext1
+    ld B[92], a
+    ld ext6, 0000
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 90
+    ld a, (r4+)
+    ld ext6, a
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+ui_tile:
+    ld a, ext1
+    call always, @ui_tile_decode
+    ld r4, 92
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @ui_tile
+    bra always, @block_finish
+# Four canonical quadrant-ready bits per dictionary pattern. This avoids
+# regenerating repeated tiles and quarters across all poses of the clip.
+quad_known:
+    ld r4, ae
+    ld a, (r4)
+    andi a, 07ff
+    ld B[b8], a
+    mod always, shr
+    mod always, shr
+    andi a, ffff
+    addi a, 2800
+    ld B[b9], a
+    ld r4, 90
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    andi 01
+    ld B[bd], a
+    ld r4, ae
+    ld a, (r4)
+    andi a, 0800
+    bra z=1, @quad_x
+    ld r4, bd
+    ld a, (r4)
+    eori a, 0001
+    ld (r4), a
+quad_x:
+    ld r4, 91
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    andi 01
+    ld B[ba], a
+    ld r4, ae
+    ld a, (r4)
+    andi a, 1000
+    bra z=1, @quad_y
+    ld r4, ba
+    ld a, (r4)
+    eori a, 0001
+    ld (r4), a
+quad_y:
+    ld r4, ba
+    ld a, (r4)
+    andi a, ffff
+    mod always, shl
+    ld r4, bd
+    add a, (r4)
+    ld B[ba], a
+    ld r4, b8
+    ld a, (r4)
+    andi 03
+    mod always, shl
+    mod always, shl
+    ld r4, ba
+    add a, (r4)
+    addi a, @quad_bits
+    ld a, (a)
+    ld B[bb], a
+    ld r4, b9
+    ld a, (r4)
+    call always, @bdread
+    ld B[bc], a
+    ld r4, bb
+    and a, (r4)
+    cmpi 00
+    bra z=0, @quad_ready
+    ld r4, bc
+    ld a, (r4)
+    ld r4, bb
+    or a, (r4)
+    ld x, a
+    ld r4, b9
+    ld a, (r4)
+    call always, @bdwrite
+    ld a, 0000
+    ret
+quad_ready:
+    ld a, 0001
+    ret
+quad_bits:
+dw 0001
+dw 0002
+dw 0004
+dw 0008
+dw 0010
+dw 0020
+dw 0040
+dw 0080
+dw 0100
+dw 0200
+dw 0400
+dw 0800
+dw 1000
+dw 2000
+dw 4000
+dw 8000
+block_rom_end:

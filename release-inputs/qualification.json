@@ -1,0 +1,16 @@
+{
+  "d20_trace_sha256": "4c50a5b6a8b42f39640b3f368a3de296642b47c6c8c9c619118f9ee3757db0ac",
+  "initial_state_sha256": "a5b42bc48cedc6f8e6fa37e9e6b8ef6d5458be9584e34852cbceb775ef2219fb",
+  "music_sha256": {
+    "OVER-ntsc.stream": "28b3ced292e17f2768481e226241ca48d74670c5d0d87e715ac318e0fcae0bef",
+    "OVER-pal.stream": "592a6916d709b98dc3d3efc587b7710c802655cf001c387d15e6e6d277517931",
+    "SLCT-ntsc.stream": "0e1d8dc70f97ea82628190fd5cc8217106733b4ee12910dc03e0b5195d25f856",
+    "SLCT-pal.stream": "64a8edd1507b60fb3c185236d74b97d1c9fd43014afc48bbaf5b04b87245b7b1",
+    "TITL-ntsc.stream": "f6f645e9f82861d41255a8a83aabc48ce20daacd79038f14e053eca66f968158",
+    "TITL-pal.stream": "d03d2ae175197c432b60a85e2e09a521bc16c36ece4541585b9900c0e6c03714",
+    "VICT-ntsc.stream": "50aa9ef15c57bb4bd30404bd2da122e6662dccbe1db348c90dc8632769e4fa26",
+    "VICT-pal.stream": "c267eb23babb91fd7eedd8c7d43e95b8adb3a757237b74bdafafc977f4dd63ca",
+    "ports.bin": "c3ecbb8ab4a4caabd986936ba953b7dcaee0db317f55e3cb66b352e35973c642",
+    "registers.bin": "bec985a211bd3265c7e61a1594786f6bdd1461ae929ba95d85cb34f1a80cfa40"
+  }
+}

@@ -1,0 +1,80 @@
+# Terminal raw-span extension. EXT1 keeps the raster command cursor.
+# EXT3 reads row offsets in ROM, EXT2 reads the selected packed row.
+# EXT4 merges nonzero nibbles into the raster, including the clipped edges.
+org ef00
+fire_stamp:
+    andi a, 007f
+    ld (r4), a
+    ld r4, 85
+    ld (r4+), ext1          # right edge mask
+    # Fetch both words before arming PMC. Another PM read between the two
+    # writes cancels the partially configured address.
+    ld x, ext1
+    ld y, ext1
+    ld ext6, x
+    ld ext6, y
+    ld -, ext3
+    ld (r4+), ext1          # pixel bank base pointer
+    ld (r4), ext1
+    ld r4, 82
+    ld a, (r4)
+    addi a, a100
+    ld a, (a)
+    ld B[88], a
+fire_stamp_row:
+    ld a, ext3
+    ld r4, 86
+    add a, (r4+)
+    ld ext6, a
+    ld ext6, (r4)
+    ld -, ext2
+    ld r4, 80
+    ld a, (r4)
+    addi a, a000
+    ld a, (a)
+    ld r4, 88
+    add a, (r4)
+    ld r4, 01
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 4418
+    ld ext4, -
+    ld r4, 81
+    ld a, (r4)
+    subi 01
+    ld x, a
+    ld a, ext2
+    ld r4, 84
+    and a, (r4+)
+    ld y, a
+    ld a, x
+    cmpi 00
+    bra z=1, @fire_stamp_last
+    ld ext4, y
+    subi 01
+    bra z=1, @fire_stamp_read_last
+    ld x, a
+fire_stamp_words:
+    ld ext4, ext2
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @fire_stamp_words
+fire_stamp_read_last:
+    ld y, ext2
+fire_stamp_last:
+    ld a, y
+    and a, (r4)
+    ld ext4, a
+    ld r4, 80
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 83
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @fire_stamp_row
+    ret
+fire_stamp_end:
+    ret

@@ -1,0 +1,112 @@
+# Test-only ROM shim. Production copy code is unchanged; its entry target is
+# redirected here so every IRAM word can be read without executing test patterns.
+org a800
+probe_enter:
+    ld st, 0000
+    ld ext7, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld ext3, a
+    ld ext6, f940
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld a, ext1
+    ld B[f8], a
+    ld a, ext1
+    ld B[f9], a
+    ld a, ext1
+    ld a, ext1
+    ld B[fa], a
+    ld r4, ff
+    cmp a, (r4)
+    ld a, 0000
+    bra z=1, @valid_id
+    ld a, 0001
+valid_id:
+    ld B[81], a
+    ld r4, fa
+    ld a, (r4)
+    addi a, a9ff
+    ld a, (a)
+    ld r1, 01
+    ld (r1), a
+    ld a, 0000
+    ld B[fb], a
+    ld a, 0400
+    ld B[fc], a
+verify:
+    ld r4, fb
+    ld a, (r4)
+    ld a, (a)
+    ld B[80], a
+    ld r4, f8
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @canary
+    ld r4, fb
+    ld a, (r4)
+    ld r4, f9
+    cmp a, (r4)
+    bra n=0, @canary
+    ld a, ((r1))
+    bra always, @compare
+canary:
+    ld a, a55a
+compare:
+    ld r4, 80
+    cmp a, (r4)
+    bra z=1, @verified
+    ld r4, 81
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+verified:
+    ld r4, fb
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, fc
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @verify
+    ld ext6, f942
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 81
+    ld ext4, (r4)
+    call always, @fill_canary
+    ld a, 0000
+    ld B[f0], a
+    ld r4, 00
+    ld a, (r4)
+    ori a, 4000
+    ld B[00], a
+    bra always, 04a0
+org a900
+probe_boot:
+    call always, @fill_canary
+    ld st, 0000
+    ld ext7, 0000
+    ld ext3, b007
+    bra always, 0420
+fill_canary:
+    ld ext7, 0000
+    ld ext6, 8000
+    ld ext6, 081c
+    ld ext4, -
+    ld x, 0400
+    ld y, a55a
+fill_word:
+    ld ext4, y
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @fill_word
+    ret
+org aa00
+    dw d000
+    dw d400
+    dw d800
+    dw dc00

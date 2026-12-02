@@ -1,0 +1,646 @@
+# Restore source order, then original shape-bounded child/cursor insertion.
+org 0000
+    ld ext6, f800
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld r4, 10
+    ld x, 0008
+read_config:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @read_config
+    ld a, c000
+    ld B[20], a
+    ld a, ca00
+    ld B[21], a
+    ld a, 0000
+    ld B[22], a
+    ld r4, 11
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @queue
+# Fast path: most SVP-only frames already have complete source order.
+# Check it before the radix passes. Equal keys retain stable input order.
+# Compare different high-byte pages after shifting away the signed bit;
+# within a page the subtraction is bounded to +/-255, including 8000.
+    ld a, 0000
+    ld B[26], a
+    call always, @source
+ordered_record:
+    call always, @read_record
+    ld r4, 31
+    ld a, (r4)
+    ld B[27], a
+    ld r4, 26
+    eor a, (r4)
+    andi a, ff00
+    bra z=1, @ordered_same_page
+    ld a, (r4)
+    andi a, ff00
+    mod always, shr
+    ld B[28], a
+    ld r4, 27
+    ld a, (r4)
+    andi a, ff00
+    mod always, shr
+    ld r4, 28
+    cmp a, (r4)
+    bra n=1, @pass
+    bra always, @ordered_next
+ordered_same_page:
+    ld r4, 27
+    ld a, (r4)
+    ld r4, 26
+    cmp a, (r4)
+    bra n=1, @pass
+ordered_next:
+    ld r4, 27
+    ld a, (r4)
+    ld B[26], a
+    call always, @remaining
+    bra z=0, @ordered_record
+    bra always, @queue
+pass:
+    ld r0, 00
+    ld x, 0100
+clear_bins:
+    ld a, 0000
+    ld (r0+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @clear_bins
+    call always, @source
+histogram:
+    call always, @read_record
+    call always, @key
+    ld r0, a
+    ld a, (r0)
+    addi 01
+    ld (r0), a
+    call always, @remaining
+    bra z=0, @histogram
+    ld r4, 21
+    ld x, (r4)
+    ld y, 0100
+    ld r0, 00
+prefix:
+    ld a, (r0)
+    ld (r0+), x
+    ld B[24], a
+    mod always, shl
+    mod always, shl
+    ld r4, 24
+    add a, (r4)
+    add a, x
+    ld x, a
+    ld a, y
+    subi 01
+    ld y, a
+    bra z=0, @prefix
+    call always, @source
+scatter:
+    call always, @read_record
+    call always, @key
+    ld r0, a
+    ld a, (r0)
+    ld B[25], a
+    addi 05
+    ld (r0), a
+    ld r4, 25
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 30
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4)
+    ld ext2, a
+    call always, @remaining
+    bra z=0, @scatter
+    ld r4, 20
+    ld x, (r4+)
+    ld a, (r4)
+    ld B[20], a
+    ld a, x
+    ld B[21], a
+    ld r4, 22
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi 02
+    bra z=0, @pass
+# Original bounded linked insertion after restoring complete source face order.
+# Links D800..DA00 include the index-512 list sentinel. Records remain five words:
+# signed own depth, source order, command address, length|unsorted, primitive tag.
+queue:
+    ld a, 0000
+    ld B[40], a
+    ld B[47], a
+    ld a, 0200
+    ld B[43], a
+    ld ext6, da00
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, ffff
+    ld a, ffff
+    ld B[44], a
+    call always, @source
+    ld r4, 11
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @flatten
+queue_record:
+    call always, @read_record
+    ld r4, 31
+    ld a, (r4)
+    andi a, fe00
+    ld r4, 44
+    cmp a, (r4)
+    bra z=1, @same_shape
+    ld (r4), a
+    ld r4, 43
+    ld a, (r4)
+    ld B[41], a
+    ld B[42], a
+    ld a, 00ff
+    ld B[45], a
+    ld a, ffff
+    ld B[46], a
+    call always, @depth_mode
+same_shape:
+    # Source records of this shape are consecutive. Once radix sorting is
+    # finished, RAM0 is free for their exact depths, indexed modulo 256.
+    ld r4, 40
+    ld a, (r4)
+    ld r0, a
+    ld r4, 30
+    ld a, (r4)
+    ld (r0), a
+    ld r4, 34
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=1, @ungrouped
+    ld x, a
+    andi ff
+    ld B[50], a
+    ld a, x
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi ff
+    ld B[51], a
+    bra always, @parent
+ungrouped:
+    ld r4, 31
+    ld a, (r4)
+    andi a, 01ff
+    addi a, 0100
+    ld B[50], a
+    ld B[51], a
+parent:
+    ld r4, 50
+    cmp a, (r4)
+    bra z=1, @normal
+    ld r4, 45
+    cmp a, (r4)
+    bra z=0, @queue_advance
+    bra always, @append
+normal:
+    ld B[45], a
+    ld r4, 46
+    cmp a, (r4)
+    bra z=1, @append
+    ld r4, 33
+    ld a, (r4)
+    andi a, 8000
+    bra z=0, @append
+    ld r4, 41
+    ld a, (r4)
+    ld B[42], a
+search:
+    call always, @link_read
+    ld B[53], a
+    cmpi a, ffff
+    bra z=1, @insert
+    # Read the next record's signed depth, comparing signs before subtraction.
+depth_lookup:
+    ld r0, a
+    ld a, (r0)
+    bra always, @depth_ready
+depth_dram:
+    call always, @record_address
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext3
+    ld a, ext3
+depth_ready:
+    ld B[54], a
+    ld r4, 30
+    eor a, (r4)
+    andi a, 8000
+    bra z=1, @same_sign
+    ld a, (r4)
+    andi a, 8000
+    bra z=1, @insert
+    bra always, @search_advance
+same_sign:
+    ld r4, 54
+    ld a, (r4)
+    ld r4, 30
+    cmp a, (r4)
+    bra n=1, @insert
+search_advance:
+    ld r4, 53
+    ld a, (r4)
+    ld B[42], a
+    bra always, @search
+append:
+    ld r4, 42
+    ld a, (r4)
+    call always, @link_read
+    ld B[53], a
+insert:
+    ld r4, 40
+    ld a, (r4)
+    addi a, d800
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 53
+    ld a, (r4)
+    ld ext4, a
+    ld r4, 42
+    ld a, (r4)
+    addi a, d800
+    ld ext6, a
+    ld ext6, 0018
+    ld ext4, -
+    ld r4, 40
+    ld a, (r4)
+    ld ext4, a
+    ld B[42], a
+    ld r4, 53
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=0, @keep_tail
+    ld r4, 40
+    ld a, (r4)
+    ld B[43], a
+keep_tail:
+    ld r4, 50
+    ld a, (r4)
+    ld B[46], a
+    ld r4, 33
+    ld a, (r4)
+    andi a, 07ff
+    bra z=1, @queue_advance
+    ld r4, 33
+    ld a, (r4)
+    andi a, 7800
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    addi 01
+    ld r4, 47
+    add a, (r4)
+    ld (r4), a
+queue_advance:
+    ld r4, 40
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    call always, @remaining
+    bra z=0, @queue_record
+flatten:
+    ld r4, 47
+    ld a, (r4)
+    ld B[14], a
+    ld ext6, f804
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, a
+    ld ext6, 9000
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 12
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4+)
+    ld ext2, a
+    ld a, (r4)
+    ld ext2, a
+    ld a, 0200
+    call always, @link_read
+flatten_record:
+    ld B[48], a
+    cmpi a, ffff
+    bra z=1, @complete
+    call always, @link_read
+    ld B[49], a
+    ld r4, 48
+    ld a, (r4)
+    call always, @record_address
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    call always, @read_record
+    ld r4, 33
+    ld a, (r4)
+    andi a, 07ff
+    ld x, a
+    bra z=1, @flatten_advance
+    ld r4, 32
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext3
+    # Most primitive packets are 6..19 words. A computed suffix removes the
+    # per-word counter/branch for packets up to 64 words; longer packets keep
+    # the original bounded loop. Each copy occupies exactly two words.
+    ld a, x
+    cmpi 41
+    bra n=0, @flatten_word
+    ld a, @flatten_copy_done
+    sub a, x
+    sub a, x
+    ld pc, a
+flatten_copy:
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+    ld a, ext3
+    ld ext2, a
+flatten_copy_done:
+    bra always, @flatten_advance
+flatten_word:
+    ld a, ext3
+    ld ext2, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @flatten_word
+flatten_advance:
+    ld r4, 49
+    ld a, (r4)
+    bra always, @flatten_record
+complete:
+    bra always, 04a0
+# Specialize two instruction words once per shape. At most 256 consecutive
+# source records have unique low-byte indices. If a 257th record exists in
+# this shape, use the original DRAM lookup for its whole insertion instead.
+# Peek through EXT3 so the EXT1 source stream and record counter stay intact.
+# The patch is complete well before depth_lookup is next executed.
+depth_mode:
+    ld r4, 23
+    ld a, (r4)
+    cmpi a, 0101
+    bra n=1, @depth_cache
+    ld r4, 40
+    ld a, (r4)
+    addi a, 0100
+    call always, @record_address
+    addi 01
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext3
+    ld a, ext3
+    andi a, fe00
+    ld r4, 44
+    cmp a, (r4)
+    bra z=0, @depth_cache
+    ld x, 4c00
+    ld y, @depth_dram
+    bra always, @depth_patch
+depth_cache:
+    # Encodings of "ld r0,a; ld a,(r0)"; checked by the ROM builder.
+    ld x, 1430
+    ld y, 0230
+depth_patch:
+    ld a, @depth_lookup
+    addi a, 8000
+    ld ext6, a
+    ld ext6, 081c
+    ld ext4, -
+    ld ext4, x
+    ld ext4, y
+    ret
+link_read:
+    addi a, d800
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext3
+    ld a, ext3
+    ret
+record_address:
+    ld x, a
+    mod always, shl
+    mod always, shl
+    add a, x
+    addi a, c000
+    ret
+source:
+    ld r4, 20
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld r4, 11
+    ld a, (r4)
+    ld B[23], a
+    ret
+read_record:
+    ld r4, 30
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4+), a
+    ld a, ext1
+    ld (r4), a
+    ret
+key:
+    ld r4, 31
+    ld a, (r4)
+    ld x, a
+    ld r4, 22
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @key_low
+    ld a, x
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    bra always, @key_mask
+key_low:
+    ld a, x
+key_mask:
+    andi ff
+    ret
+remaining:
+    ld r4, 23
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    ret

@@ -1,0 +1,362 @@
+# Shared command dispatcher lives in cartridge ROM. Kernels overlay 2KB IRAM.
+# High command bits: 8000 transform, 4000 faces, 2000 sort, 1000 batch, 0000 raster.
+org 0400
+    ld st, 0000
+    ld ext7, 0000
+    ld a, ffff
+    ld B[ff], a
+    ld a, 0000
+    ld B[f0], a
+    ld ext6, f910
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, 0000
+    ld ext3, b007
+    bra always, 0420
+org 0420
+wait:
+    ld st, 0000
+    ld ext7, 0000
+    ld a, ext0
+    andi 02
+    bra z=1, @wait
+    ld a, ext3
+    ld B[00], a
+    call always, 0600
+    andi a, 8000
+    bra z=0, @transform
+    ld r4, 00
+    ld a, (r4)
+    andi a, 4000
+    bra z=0, @faces
+    ld r4, 00
+    ld a, (r4)
+    andi a, 2000
+    bra z=0, @sort
+    ld r4, 00
+    ld a, (r4)
+    andi a, 1000
+    bra z=0, @batch
+    ld a, 0000
+    ld B[fe], a
+    ld a, d400
+    ld B[fd], a
+    ld a, 0002
+    bra always, @select
+transform:
+    ld a, 0000
+    ld B[fe], a
+    bra always, @geometry
+faces:
+    ld a, 0100
+    ld B[fe], a
+geometry:
+    ld a, d000
+    ld B[fd], a
+    ld a, 0001
+    bra always, @select
+sort:
+    ld a, 0000
+    ld B[fe], a
+    ld a, d800
+    ld B[fd], a
+    ld a, 0003
+select:
+    ld ext7, 0000
+    ld r4, ff
+    cmp a, (r4)
+    bra z=1, @enter
+    ld B[ff], a
+    bra always, 04c0
+enter:
+    ld r4, fe
+    ld a, (r4)
+    ld pc, a
+org 04a0
+complete:
+    call always, 0640
+    ld r4, f0
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @batch_complete
+    ld st, 0000
+    ld ext7, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld ext3, a
+    bra always, 0420
+org 0600
+pack_command:
+    ld r4, 00
+    ld a, (r4)
+    andi a, f000
+    cmpi a, 5000
+    bra z=1, @editor_command
+    cmpi a, 3000
+    bra z=0, @not_pack
+    ld a, stack
+    ld a, 0000
+    ld B[fe], a
+    ld a, e800
+    ld B[fd], a
+    ld a, 0005
+    bra always, @select
+not_pack:
+    ld r4, 00
+    ld a, (r4)
+    ret
+editor_command:
+    ld a, stack
+    ld a, 0280
+    ld B[fe], a
+    ld a, e800
+    ld B[fd], a
+    ld a, 0007
+    bra always, @select
+org 0640
+pack_after_raster:
+    ld r4, ff
+    ld a, (r4)
+    cmpi 02
+    bra z=0, @no_pack
+    ld r4, 00
+    ld a, (r4)
+    andi a, f000
+    bra z=0, @no_pack
+    ld ext6, f922
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    cmpi 00
+    bra z=1, @no_pack
+    ld ext6, f920
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 01
+    ld ext2, (r4)
+    ld ext6, f910
+    ld ext6, 0018
+    ld ext2, -
+    ld ext2, 0001
+    ld a, stack
+    ld a, 0000
+    ld B[fe], a
+    ld a, e800
+    ld B[fd], a
+    ld a, 0005
+    bra always, @select
+no_pack:
+    ret
+org 04c0
+copy:
+    ld st, 0000
+    ld ext7, 0000
+    # The build binds immutable word lengths at ROM F20 + overlay ID.
+    ld r4, ff
+    ld a, (r4)
+    addi a, 0f20
+    ld a, (a)
+    cmpi 00
+    bra z=1, @copy_error
+    bra n=1, @copy_error
+    cmpi a, 0401
+    bra n=0, @copy_error
+    ld x, a
+    ld r4, fd
+    ld a, (r4)
+    ld r0, 00
+    ld (r0), a
+    ld ext6, 8000
+    ld ext6, 081c
+    ld ext4, -
+    # Every pair is two words. Only complete pairs can be selected.
+    ld a, @copy_done
+    sub a, x
+    sub a, x
+    ld pc, a
+copy_error:
+    ld ext3, dead
+copy_halt:
+    bra always, @copy_halt
+
+# Batch header at F900: descriptor count, initial draw cursor, record pointer.
+# State F0..F6 survives geometry scratch; original commands remain available.
+org 0500
+batch:
+    ld ext6, f900
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld a, ext1
+    ld B[f2], a
+    ld B[f3], a
+    ld a, ext1
+    ld B[f4], a
+    ld a, ext1
+    ld B[f5], a
+    ld a, ext1
+    ld B[f7], a
+    ld r4, 00
+    ld a, (r4)
+    ld B[f6], a
+    ld a, ba00
+    ld B[f1], a
+    ld a, 0001
+    ld B[f0], a
+    ld a, 0000
+    ld B[fe], a
+    ld a, dc00
+    ld B[fd], a
+    ld a, 0004
+    bra always, @select
+batch_complete:
+    ld ext7, 0000
+    ld r4, f0
+    ld a, (r4)
+    cmpi 01
+    bra z=1, @matrices_done
+    cmpi 02
+    bra z=1, @batch_faces
+    # Save the face report in this descriptor, and carry allocation cursors.
+    ld ext6, f801
+    ld ext6, 0818
+    ld -, ext1
+    ld a, ext1
+    ld B[f4], a
+    ld a, ext1
+    ld B[f5], a
+    ld r4, f1
+    ld a, (r4)
+    addi 20
+    ld ext6, a
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, f4
+    ld ext2, (r4+)
+    ld ext2, (r4)
+    ld x, 0007
+save_report:
+    ld a, ext1
+    ld ext2, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @save_report
+    ld r4, f1
+    ld a, (r4)
+    addi 30
+    ld (r4), a
+    ld r4, f2
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @batch_transform
+batch_done:
+    ld a, 0000
+    ld B[f0], a
+    ld r4, f6
+    ld a, (r4)
+    ld B[00], a
+    ld ext6, f900
+    ld ext6, 0818
+    ld ext2, -
+    ld ext2, a
+    ld r4, f4
+    ld ext2, (r4+)
+    ld ext2, (r4)
+    bra always, 04a0
+matrices_done:
+    ld a, ba00
+    ld B[f1], a
+    ld r4, f3
+    ld a, (r4)
+    ld B[f2], a
+    ld r4, f7
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @batch_done
+batch_transform:
+    ld a, 0002
+    ld B[f0], a
+    ld r4, f1
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld r4, 80
+    ld x, 000a
+read_descriptor:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @read_descriptor
+    ld ext6, f800
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, f6
+    ld ext2, (r4)
+    ld r4, 80
+    ld ext2, (r4+)
+    ld ext2, (r4+)
+    ld ext2, (r4+)
+    ld ext2, (r4)
+    ld r4, f1
+    ld a, (r4)
+    addi 14
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld x, 000c
+copy_transform:
+    ld a, ext1
+    ld ext2, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @copy_transform
+    ld a, 0000
+    ld B[fe], a
+    bra always, @geometry
+batch_faces:
+    ld a, 0003
+    ld B[f0], a
+    # Matrix/vertex execution uses the same IRAM image as faces.
+    ld r4, f1
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+    ld r4, 80
+    ld x, 000a
+read_face_descriptor:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @read_face_descriptor
+    ld ext6, f800
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, f6
+    ld ext2, (r4)
+    ld r4, 84
+    ld ext2, (r4+)
+    ld ext2, (r4+)
+    ld ext2, (r4)
+    ld r4, 83
+    ld ext2, (r4)
+    ld r4, f4
+    ld ext2, (r4+)
+    ld ext2, (r4)
+    ld r4, 87
+    ld ext2, (r4)
+    ld r4, 89
+    ld ext2, (r4)
+    ld ext2, ca00
+    ld ext2, 9000
+    ld r4, 88
+    ld ext2, (r4)
+    bra always, 0100

@@ -1,0 +1,28 @@
+--- src/engine/background.h
++++ cockpit/src/engine/background.h
+@@ -3,7 +3,12 @@
+ #include "types.h"
+ #include "../../generated/background-assets/assets.h"
+ #define BACKGROUND_LINES 160
++#ifdef PLAY_COCKPIT
++#include "../cockpit.h"
++#define BACKGROUND_SCREEN_TOP cockpit_screen_top
++#else
+ #define BACKGROUND_SCREEN_TOP 32
++#endif
+ #define BACKGROUND_SPLIT 256
+ #define BACKGROUND_MAP_MASK 511
+ #define BACKGROUND_PANORAMA_WIDTH 416
+@@ -58,7 +63,11 @@
+     out->phase = 3;
+     out->origin = 0;
+     for (u16 i = 0; i < 16; i++)
+-        out->vertical[i] = 0;
++        out->vertical[i] =
++#ifdef PLAY_COCKPIT
++            cockpit_active ? 32 :
++#endif
++            0;
+ }
+ static __inline__ void background_horizon(Background *out) {
+     s16 a = out->key[0], b = out->key[1], sp = out->key[2];

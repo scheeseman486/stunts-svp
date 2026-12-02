@@ -1,0 +1,784 @@
+# Private explicit pack command (3000) selects overlay 8. Automatic raster
+# packing and every ordinary dispatch path keep their original instructions.
+# F9E0: status, phase, tile count, group ROM low/mode, dictionary half-low/mode,
+# first group field, second group field, first row, first words, second words.
+# Output D800..E000 is persistent across geometry/sort/raster, until pattern DMA.
+org 0000
+horizon_transform:
+    ld st, 0020
+    ld r4, 00
+    ld a, (r4)
+    andi a, 0800
+    bra z=0, @edge_begin
+    ld st, 0020
+    ld ext7, 0000
+    ld ext6, f9e1
+    ld ext6, 0818
+    ld -, ext1
+    ld r4, 20
+    ld x, 000b
+horizon_config:
+    ld a, ext1
+    ld (r4+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @horizon_config
+    ld a, ext1
+    ld a, ext1
+    ld a, ext1
+    ld B[2b], a
+    ld r4, 20
+    ld a, (r4)
+    cmpi 03
+    bra z=1, @horizon_error
+    cmpi 07
+    bra n=0, @horizon_error
+    ld r4, 21
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @horizon_error
+    cmpi 78
+    bra n=0, @horizon_error
+    ld r4, 22
+    ld ext6, (r4+)
+    ld ext6, (r4)
+    ld -, ext0
+    ld ext6, d800
+    ld ext6, 0818
+    ld ext4, -
+horizon_tile:
+    ld r4, 30
+    ld (r4+), ext0
+    ld (r4+), ext0
+    ld (r4), ext0
+    ld r4, 26
+    ld a, (r4)
+    addi 30
+    ld r4, a
+    ld a, (r4)
+    ld r4, 28
+    add a, (r4)
+    call always, @horizon_source
+    ld r4, 29
+    ld x, (r4)
+    call always, @horizon_copy
+    ld r4, 27
+    ld a, (r4)
+    addi 30
+    ld r4, a
+    ld a, (r4)
+    call always, @horizon_source
+    ld r4, 2a
+    ld x, (r4)
+    call always, @horizon_copy
+    ld r4, 21
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @horizon_tile
+    ld a, 4854
+    bra always, @horizon_status
+horizon_error:
+    ld a, ffff
+horizon_status:
+    ld y, a
+    ld ext6, f9e0
+    ld ext6, 0018
+    ld ext2, -
+    ld ext2, y
+    bra always, 04a0
+horizon_source:
+    ld r4, 24
+    add a, (r4)
+    ld B[33], a
+    andi a, 8000
+    bra z=1, @horizon_same_bank
+    ld r4, 25
+    ld a, (r4)
+    addi 01
+    bra always, @horizon_bank
+horizon_same_bank:
+    ld r4, 25
+    ld a, (r4)
+horizon_bank:
+    ld y, a
+    ld r4, 33
+    ld a, (r4)
+    mod always, shl
+    ld r4, 2b
+    add a, (r4)
+    ld ext6, a
+    ld ext6, y
+    ld -, ext1
+    ret
+horizon_copy:
+    ld ext4, ext1
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @horizon_copy
+    ret
+horizon_copy_end:
+    ret
+
+# Fine-scroll H32 edge: merge background only into raw transparent foreground.
+# 5A00..5A1F parameters, 5A20..5ABF line scroll. Dead until next pack.
+# B20..3F config; B60..7F local. B00 is the dispatch reply, never scratch.
+edge_begin:
+    dw 08f0
+    dw 0000 # clear AL before integer arithmetic
+    ld st, 0020
+    ld ext7, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld B[ef], a
+    ld ext6, 5a00
+    ld ext6, 0818
+    ld -, ext1
+    ld r4, 20
+    ld x, 0020
+edge_config:
+    ld (r4+), ext1
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @edge_config
+    # Each native source is link-checked to fit one 128 KiB SVP ROM bank.
+    # Resolve the four triple pointers once; every later read is base+offset.
+    ld r4, 26
+    ld r5, 8a
+    ld x, 0004
+edge_rom_bases:
+    ld a, (r4+)
+    mod always, shl
+    ld y, a
+    ld a, (r4+)
+    ld a, (r4+)
+    add a, y
+    ld (r5+), a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @edge_rom_bases
+    # Select constant nibble alignment once, not a variable pixel loop.
+    ld r4, 37
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @edge_choose0
+    cmpi 01
+    bra z=1, @edge_choose4
+    cmpi 02
+    bra z=1, @edge_choose8
+    ld y, @edge_shift12
+    bra always, @edge_patch_shift
+edge_choose0:
+    ld y, @edge_shift0
+    bra always, @edge_patch_shift
+edge_choose4:
+    ld y, @edge_shift4
+    bra always, @edge_patch_shift
+edge_choose8:
+    ld y, @edge_shift8
+edge_patch_shift:
+    ld ext6, 0000 # EDGE_SHIFT_PATCH
+    ld ext6, 081c
+    ld ext4, -
+    ld ext4, y
+    ld r4, 34
+    ld a, (r4)
+    ld B[68], a
+    ld a, 0000
+    ld B[79], a
+    ld a, ffff
+    ld B[80], a
+    ld B[81], a
+    ld B[82], a
+    ld B[83], a
+edge_row:
+    ld a, ffff
+    ld B[6e], a
+    ld B[7a], a
+    ld B[7b], a
+    ld r4, 68
+    ld a, (r4)
+    addi a, a000
+    ld a, (a)
+    ld r4, 21
+    add a, (r4)
+    ld B[6d], a
+    ld r4, 68
+    ld a, (r4)
+    ld r4, 25
+    add a, (r4)
+    addi 03
+    andi a, 8000
+    bra z=0, @edge_uniform_sky
+    ld r4, 68
+    ld a, (r4)
+    ld r4, 25
+    add a, (r4)
+    cmpi a, 002b
+    bra n=0, @edge_uniform_ground
+    ld a, 0000
+    ld B[6c], a
+    bra always, @edge_row_scroll
+edge_uniform_sky:
+    ld r4, 68
+    ld a, (r4)
+    ld r4, 3c
+    add a, (r4)
+    cmpi a, 0020
+    bra n=0, @edge_next_row
+    ld a, dddd
+    ld B[6c], a
+    bra always, @edge_row_words
+edge_uniform_ground:
+    bra always, @edge_ground_rows
+edge_row_scroll:
+    ld r4, 68
+    ld a, (r4)
+    addi a, 5a20
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext1
+    ld a, ext1
+    ld x, a
+    ld a, 0200
+    sub a, x
+    andi a, 01ff
+    ld r4, 24
+    add a, (r4)
+edge_wrap_row:
+    cmpi a, 01a0
+    bra n=1, @edge_wrapped_row
+    subi a, 01a0
+    bra always, @edge_wrap_row
+edge_wrapped_row:
+    ld B[6a], a
+edge_row_words:
+    ld r4, 32
+    ld a, (r4)
+    ld B[69], a
+edge_word:
+    # Foreground is in the original 8x8 tile-major raw bank.
+    ld r4, 69
+    ld a, (r4)
+    addi a, a100
+    ld a, (a)
+    ld x, a
+    ld r4, 6d
+    ld a, (r4)
+    add a, x
+    ld B[66], a
+    ld ext6, a
+    ld ext6, 0018
+    ld -, ext1
+    ld a, ext1
+    ld B[65], a
+    cmpi 00
+    bra z=1, @edge_needs_background
+    # Set bit 3 in each nonzero nibble, with no cross-nibble carry.
+    ld y, a
+    andi a, 7777
+    addi a, 7777
+    or a, y
+    andi a, 8888
+    cmpi a, 8888
+    bra z=1, @edge_next_word
+edge_needs_background:
+    ld r4, 6c
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @edge_mask
+    ld r4, 69
+    ld a, (r4)
+    mod always, shl
+    mod always, shl
+    ld r4, 6a
+    add a, (r4)
+    cmpi a, 01a0
+    bra n=1, @edge_u_ready
+    subi a, 01a0
+edge_u_ready:
+    ld B[60], a
+    call always, @edge_native_word
+    ld B[64], a
+    ld r4, 37
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @edge_aligned
+    ld r4, 69
+    ld a, (r4)
+    addi 01
+    ld r4, 33
+    cmp a, (r4)
+    bra z=0, @edge_need_carry
+    ld y, 0000
+    bra always, @edge_join
+edge_need_carry:
+    ld r4, 60
+    ld a, (r4)
+    addi 04
+    cmpi a, 01a0
+    bra n=1, @edge_next_u_ready
+    subi a, 01a0
+edge_next_u_ready:
+    ld (r4), a
+    call always, @edge_native_word
+    ld y, a
+edge_join:
+    ld r4, 64
+    ld a, (r4)
+    dw 00f2 # ld AL,Y: low half of 32-bit accumulator
+    call always, @edge_shift
+    dw 08f0
+    dw 0000 # discard alignment carry before integer comparisons
+    bra always, @edge_mask
+edge_aligned:
+    ld r4, 64
+    ld a, (r4)
+edge_mask:
+    ld B[64], a
+    ld r4, 69
+    ld a, (r4)
+    addi 01
+    ld r4, 33
+    cmp a, (r4)
+    bra z=0, @edge_full_mask
+    ld r4, 64
+    ld a, (r4)
+    ld r4, 36
+    and a, (r4)
+    ld B[64], a
+edge_full_mask:
+    ld r4, 64
+    ld a, (r4)
+    cmpi a, dddd
+    bra z=1, @edge_sky_word
+    cmpi a, ddd0
+    bra z=1, @edge_sky_word
+    cmpi a, dd00
+    bra z=1, @edge_sky_word
+    cmpi a, d000
+    bra z=0, @edge_write_word
+edge_sky_word:
+    ld r4, 68
+    ld a, (r4)
+    ld r4, 3c
+    add a, (r4)
+    cmpi a, 0020
+    bra n=0, @edge_next_word
+edge_write_word:
+    ld r4, 66
+    ld ext6, (r4)
+    ld ext6, 0018
+    ld ext2, -
+    ld r4, 64
+    ld ext2, (r4)
+    ld r4, 65
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @edge_stored
+    ld r4, 66
+    ld ext6, (r4)
+    ld ext6, 0418
+    ld ext2, -
+    ld r4, 65
+    ld ext2, (r4)
+edge_stored:
+    ld r4, 79
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+edge_next_word:
+    ld r4, 69
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 33
+    cmp a, (r4)
+    bra n=1, @edge_word
+edge_next_row:
+    ld r4, 68
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 35
+    cmp a, (r4)
+    bra n=1, @edge_row
+    # The generic scan can finish without ever reaching uniform ground.
+    # Exit instead of entering a zero-length streaming chunk.
+    bra always, @edge_finish
+# Once both strip parities are below the native image, the rest is
+# uniform ground. Read each word-column down a 16-row raw tile pair with
+# PM1 +2 addressing. Opaque words need no write/address setup at all.
+# B74 first Y, B75 limit Y, B76 chunk count, B77 masked background,
+# B78 raw start. All are worker-local and dead before the packer.
+edge_ground_rows:
+    ld r4, 68
+    ld a, (r4)
+    ld B[74], a
+    ori a, 000f
+    addi 01
+    ld r4, 35
+    cmp a, (r4)
+    bra n=1, @edge_ground_limit
+    ld a, (r4)
+edge_ground_limit:
+    ld B[75], a
+    ld r4, 74
+    sub a, (r4)
+    ld B[76], a
+    ld r4, 32
+    ld a, (r4)
+    ld B[69], a
+edge_ground_column:
+    ld a, aaaa
+    ld B[77], a
+    ld r4, 69
+    ld a, (r4)
+    addi 01
+    ld r4, 33
+    cmp a, (r4)
+    bra z=0, @edge_ground_masked
+    ld r4, 36
+    ld a, (r4)
+    andi a, aaaa
+    ld B[77], a
+edge_ground_masked:
+    ld r4, 74
+    ld a, (r4)
+    addi a, a000
+    ld a, (a)
+    ld r4, 21
+    add a, (r4)
+    ld x, a
+    ld r4, 69
+    ld a, (r4)
+    addi a, a100
+    ld a, (a)
+    add a, x
+    ld B[78], a
+    ld ext6, a
+    ld ext6, 1018
+    ld -, ext1
+    ld r4, 76
+    ld x, (r4)
+edge_ground_word:
+    ld a, ext1
+    cmpi 00
+    bra z=1, @edge_ground_zero
+    ld B[65], a
+    ld y, a
+    andi a, 7777
+    addi a, 7777
+    or a, y
+    andi a, 8888
+    cmpi a, 8888
+    bra z=1, @edge_ground_next
+    # Expand each zero-nibble flag into its exact four-bit write mask.
+    eori a, 8888
+    ld y, a
+    mod always, shr
+    or a, y
+    ld y, a
+    mod always, shr
+    mod always, shr
+    or a, y
+    ld r4, 77
+    and a, (r4)
+    ld r4, 65
+    or a, (r4)
+    bra always, @edge_ground_store
+edge_ground_zero:
+    ld r4, 77
+    ld a, (r4)
+edge_ground_store:
+    ld B[64], a
+    ld r4, 76
+    ld a, (r4)
+    sub a, x
+    mod always, shl
+    ld r4, 78
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0018
+    ld ext2, -
+    ld r4, 64
+    ld ext2, (r4)
+    ld r4, 79
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+edge_ground_next:
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @edge_ground_word
+    ld r4, 69
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 33
+    cmp a, (r4)
+    bra n=1, @edge_ground_column
+    ld r4, 75
+    ld a, (r4)
+    ld B[68], a
+    ld r4, 35
+    cmp a, (r4)
+    bra n=1, @edge_ground_rows
+edge_finish:
+    ld ext6, f9fe
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 79
+    ld ext2, (r4)
+    ld ext2, 4546
+    ld r4, ef
+    ld a, (r4)
+    ld B[00], a
+    # Tail-chain the unchanged foreground packer. It does not use F9FE/F9FF.
+    ld a, 0000
+    ld B[fe], a
+    ld a, e800
+    ld B[fd], a
+    ld a, 0005
+    bra always, 0463
+
+# Native word containing panorama X B60, at this row's virtual V-scroll.
+# Separate native fetches preserve the seven-phase odd-strip displacement
+# when an unaligned output word crosses a native tile boundary.
+edge_native_word:
+    ld r4, 60
+    ld a, (r4)
+    andi a, 01fc
+    ld r4, 6e
+    cmp a, (r4)
+    bra z=0, @edge_cache_miss
+    ld r4, 6f
+    ld a, (r4)
+    ret
+edge_cache_miss:
+    ld (r4), a
+    ld r4, 60
+    ld a, (r4)
+    andi a, 0008
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    addi a, 007a
+    ld B[7c], a
+    ld r4, a
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=0, @edge_row_cached
+    ld r4, 68
+    ld a, (r4)
+    ld r4, 25
+    add a, (r4)
+    ld B[61], a
+    ld r4, 60
+    ld a, (r4)
+    andi a, 0008
+    bra z=1, @edge_even_strip
+    ld r4, 23
+    ld a, (r4)
+    subi 03
+    ld x, a
+    ld r4, 61
+    ld a, (r4)
+    sub a, x
+    ld (r4), a
+edge_even_strip:
+    ld r4, 61
+    ld a, (r4)
+    andi a, 8000
+    bra z=0, @edge_sky
+    ld a, (r4)
+    cmpi a, 0028
+    bra n=0, @edge_ground
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 0007
+    ld B[62], a
+    mod always, shl
+    mod always, shl
+    ld x, a
+    mod always, shl
+    mod always, shl
+    add a, x
+    ld x, a
+    ld r4, 62
+    ld a, (r4)
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    add a, x
+    ld x, a
+    ld r4, 60
+    ld a, (r4)
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    add a, x
+    # Four job-local direct-mapped tile bases survive row changes. The
+    # recipe key includes native Y, including the odd-strip displacement.
+    ld B[7e], a
+    andi a, 0003
+    addi a, 0080
+    ld B[7d], a
+    ld r4, a
+    ld a, (r4)
+    ld r4, 7e
+    cmp a, (r4)
+    bra z=1, @edge_tile_cached
+    ld a, (r4)
+    ld x, a
+    ld r4, 7d
+    ld a, (r4)
+    ld r4, a
+    ld (r4), x
+    ld a, x
+    ld r5, 8d
+    call always, @edge_rom_word
+    ld B[62], a
+    andi a, 8000
+    bra z=1, @edge_common_tile
+    ld r4, 62
+    ld a, (r4)
+    andi a, 7fff
+    ld x, a
+    mod always, shl
+    add a, x
+    addi 01
+    ld r5, 8c
+    call always, @edge_rom_word
+    bra always, @edge_tile_offset
+edge_common_tile:
+    ld r4, 62
+    ld a, (r4)
+    subi a, 0740
+    ld r5, 8b
+    call always, @edge_rom_word
+edge_tile_offset:
+    mod always, shl
+    ld x, a
+    ld r4, 7d
+    ld a, (r4)
+    addi 04
+    ld r4, a
+    ld (r4), x
+    ld a, x
+    bra always, @edge_tile_ready
+edge_tile_cached:
+    ld r4, 7d
+    ld a, (r4)
+    addi 04
+    ld r4, a
+    ld a, (r4)
+edge_tile_ready:
+    ld B[62], a
+    ld r4, 61
+    ld a, (r4)
+    andi a, 0007
+    mod always, shl
+    ld r4, 62
+    add a, (r4)
+    ld x, a
+    ld r4, 7c
+    ld a, (r4)
+    ld r4, a
+    ld (r4), x
+    ld a, x
+edge_row_cached:
+    ld B[62], a
+    ld r4, 60
+    ld a, (r4)
+    andi a, 0004
+    mod always, shr
+    mod always, shr
+    ld r4, 62
+    add a, (r4)
+    ld r5, 8a
+    call always, @edge_rom_word
+    bra always, @edge_cache_value
+edge_sky:
+    ld a, dddd
+    bra always, @edge_cache_value
+edge_ground:
+    ld a, aaaa
+edge_cache_value:
+    ld B[6f], a
+    ret
+
+# Each source (dictionary plus all metadata) fits one native ROM bank.
+# This is enforced after linking, before a candidate can be qualified.
+# B8A..8D are absolute word bases; B27 is their common ROM mode.
+edge_rom_word:
+    add a, (r5)
+    ld ext6, a
+    ld r4, 27
+    ld ext6, (r4)
+    ld -, ext0
+    ld a, ext0
+    dw 08f0
+    dw 0000
+    ret
+edge_shift:
+    bra always, @edge_shift0
+edge_shift_operand:
+    # This label is rebound to edge_shift+1 by the installer.
+edge_shift12:
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+edge_shift8:
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+edge_shift4:
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+edge_shift0:
+    ret
+horizon_end:
+    ret
+
+org 23f0
+horizon_wheel_slots:
+    dw f700
+    dw f780
+    dw f820
+    dw f960
+
+org 0680
+edge_raster_hook:
+    ld a, stack
+    ld ext6, f920
+    ld ext6, 0818
+    ld ext2, -
+    ld r4, 01
+    ld ext2, (r4)
+    ld ext6, f910
+    ld ext6, 0018
+    ld ext2, -
+    ld ext2, 0001
+    ld a, 0000
+    ld B[fe], a
+# The installer binds this operand to the same source as the normal horizon load.
+edge_worker_load:
+    ld a, 0000
+    ld B[fd], a
+    ld a, 0008
+    bra always, 0463
+edge_raster_hook_end:
+    ret

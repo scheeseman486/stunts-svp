@@ -1,0 +1,1332 @@
+# Standalone, bounded word codec. PM1 ROM source, PM4 destination, PM2 copy.
+# Config DRAM FC10: source low/mode, compressed words, decoded words, dest.
+# B: 00 request, 01 remaining input, 02 remaining output, 03 base,
+#    04 written words, 05 token length, 06 token kind, 07 operand.
+org 0000
+wait:
+    ld st, 0000
+    ld ext7, 0000
+    ld a, ext0
+    andi 02
+    bra z=1, @wait
+    ld a, ext3
+    ld B[00], a
+    andi a, 8000
+    bra z=0, @gather
+    ld r4, 00
+    ld a, (r4)
+    andi a, 4000
+    bra z=0, @collect
+    ld r4, 00
+    ld a, (r4)
+    andi a, 2000
+    bra z=0, @relocate
+    ld r4, 00
+    ld a, (r4)
+    andi a, 1000
+    bra z=0, @clear_jobs
+    ld r4, 00
+    ld a, (r4)
+    andi a, 0800
+    bra z=0, @padding
+    ld r4, 00
+    ld a, (r4)
+    andi a, 0400
+    bra z=0, @batch
+    ld r4, 00
+    ld a, (r4)
+    andi a, 0200
+    bra z=0, @load_masks
+    ld r4, 00
+    ld a, (r4)
+    andi a, 0100
+    bra z=0, @predict
+    ld r4, 00
+    ld a, (r4)
+    andi a, 0080
+    bra z=0, @commit
+    ld r4, 00
+    ld a, (r4)
+    andi a, 0040
+    bra z=0, 0500
+    ld ext6, fc10
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld a, ext1
+    ld B[08], a
+    ld a, ext1
+    ld B[09], a
+    ld a, ext1
+    ld B[01], a
+    ld a, ext1
+    ld B[02], a
+    cmpi 00
+    bra z=1, @error
+    bra n=1, @error
+    cmpi a, 77f1
+    bra n=0, @error
+    ld a, ext1
+    ld B[03], a
+# Destination ranges and their canaries are bounded by the host packet.
+# This decoder is also used for maps, metadata and temporary block records.
+destination:
+    ld r4, 03
+    ld a, (r4)
+    ld ext6, a
+    ld a, 0000
+    ld B[04], a
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 08
+    ld a, (r4)
+    ld ext6, a
+    ld r4, 09
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+token:
+    call always, @read
+    ld x, a
+    andi a, c000
+    ld B[06], a
+    cmpi a, c000
+    bra z=1, @error
+    ld a, x
+    andi a, 3fff
+    addi 01
+    ld B[05], a
+    ld x, a
+    ld r4, 02
+    ld a, (r4)
+    sub a, x
+    bra n=1, @error
+    ld (r4), a
+    ld r4, 06
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @literal
+    cmpi a, 4000
+    bra z=1, @repeat
+    call always, @read
+    cmpi 00
+    bra z=1, @error
+    bra n=1, @error
+    ld x, a
+    ld r4, 04
+    ld a, (r4)
+    sub a, x
+    bra n=1, @error
+    ld r4, 03
+    add a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+copy:
+    ld a, ext2
+    ld ext4, a
+    call always, @advance
+    bra z=0, @copy
+    bra always, @next
+literal:
+    call always, @read
+    ld ext4, a
+    call always, @advance
+    bra z=0, @literal
+    bra always, @next
+repeat:
+    call always, @read
+    ld B[07], a
+repeat_word:
+    ld r4, 07
+    ld a, (r4)
+    ld ext4, a
+    call always, @advance
+    bra z=0, @repeat_word
+next:
+    ld r4, 02
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @token
+    ld r4, 01
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @error
+    bra always, @finish
+read:
+    ld r4, 01
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @error
+    subi 01
+    ld (r4), a
+    ld a, ext1
+    ret
+advance:
+    ld r4, 04
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 05
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    ret
+# Batch dictionary tile source word addresses -> dense staging patterns.
+# Config: source list, count (1..64), reserved, staging word address.
+gather:
+    ld ext6, fc10
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld a, ext1
+    ld B[08], a
+    ld a, ext1
+    ld B[02], a
+    cmpi 00
+    bra z=1, @error
+    bra n=1, @error
+    cmpi a, 0041
+    bra n=0, @error
+    ld a, ext1
+    ld a, ext1
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, 08
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext1
+gather_tile:
+    ld a, ext1
+    andi a, ffff
+    cmpi a, 5000
+    bra n=0, @gather_dram
+    call always, @ui_tile_decode
+    bra always, @gather_done
+gather_dram:
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext4
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+    ld a, ext4
+    ld ext4, a
+gather_done:
+    ld r4, 02
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @gather_tile
+    bra always, @finish
+# INCLUDE_PORTRAIT_UI
+# Planner memory: 4800 local LUT, C800 identities, E410 hash buckets,
+# EC10 ownership, F410 jobs/free links, FC30 sources, FC70 slots, FCB0 runs.
+# All routines run on the SVP. Only frozen batches are exposed to VBlank.
+finish:
+    ld r4, 62
+    ld x, (r4)
+    ld a, fc2c
+    call always, @dwrite
+    ld st, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld ext3, a
+    bra always, @wait
+# Random DRAM read: address A -> word A. Random write: address A, value X.
+dread:
+    ld ext6, a
+    ld ext6, 0818
+    ld -, ext2
+    ld a, ext2
+    ret
+dwrite:
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld ext4, x
+    ret
+# Load sixteen config words into B80..8f.
+config:
+    ld ext6, fc10
+    ld ext6, 0818
+    ld -, ext1
+    ld st, 0020
+    ld r4, 80
+config_word:
+    ld a, ext1
+    ld (r4+!), a
+    ld a, r4
+    cmpi a, 0090
+    bra z=0, @config_word
+    ret
+# Pointer walking shared by collection and relocation. Config:
+# source,width,height,row skip,plane skip,dest,IDs low/mode,
+# dest row skip,dest plane skip. Two planes, dimensions <=40x28.
+walk_init:
+    call always, @config
+    ld r4, 80
+    ld a, (r4)
+    ld B[90], a
+    ld r4, 85
+    ld a, (r4)
+    ld B[91], a
+    ld a, 0002
+    ld B[93], a
+walk_plane:
+    ld r4, 82
+    ld a, (r4)
+    ld B[92], a
+    ret
+walk_row:
+    ld r4, 81
+    ld a, (r4)
+    ld B[94], a
+    ret
+walk_next:
+    ld r4, 90
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 91
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 94
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    ret
+walk_next_row:
+    ld r4, 90
+    ld a, (r4)
+    ld r4, 83
+    add a, (r4)
+    ld B[90], a
+    ld r4, 91
+    ld a, (r4)
+    ld r4, 88
+    add a, (r4)
+    ld B[91], a
+    ld r4, 92
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    ret
+walk_next_plane:
+    ld r4, 90
+    ld a, (r4)
+    ld r4, 84
+    add a, (r4)
+    ld B[90], a
+    ld r4, 91
+    ld a, (r4)
+    ld r4, 89
+    add a, (r4)
+    ld B[91], a
+    ld r4, 93
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    ret
+collect:
+    call always, @walk_init
+    ld ext6, 4800
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 0000
+    ld a, 0800
+    ld B[a0], a
+collect_clear:
+    ld ext4, x
+    ld r4, a0
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @collect_clear
+    ld B[a0], a
+collect_plane:
+    call always, @walk_plane
+collect_row:
+    call always, @walk_row
+collect_cell:
+    ld r4, 90
+    ld a, (r4)
+    call always, @dread
+    andi a, 07ff
+    ld B[a2], a
+    addi a, 4800
+    call always, @dread
+    cmpi 00
+    bra z=0, @collect_next
+    ld r4, a2
+    ld a, (r4)
+    ld r4, 86
+    add a, (r4)
+    ld ext6, a
+    ld r4, 87
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+    ld a, ext1
+    ld B[10], a
+    call always, @cached
+    addi 01
+    ld x, a
+    ld r4, a2
+    ld a, (r4)
+    addi a, 4800
+    call always, @dwrite
+collect_next:
+    call always, @walk_next
+    bra z=0, @collect_cell
+    call always, @walk_next_row
+    bra z=0, @collect_row
+    call always, @walk_next_plane
+    bra z=0, @collect_plane
+    bra always, @finish
+relocate:
+    call always, @walk_init
+relocate_plane:
+    call always, @walk_plane
+relocate_row:
+    call always, @walk_row
+relocate_cell:
+    ld r4, 90
+    ld a, (r4)
+    call always, @dread
+    ld B[a2], a
+    andi a, 07ff
+    addi a, 4800
+    call always, @dread
+    subi 01
+    ld B[a3], a
+    ld r4, a2
+    ld a, (r4)
+    andi a, f800
+    ld r4, a3
+    or a, (r4)
+    ld x, a
+    ld r4, 91
+    ld a, (r4)
+    call always, @dwrite
+    call always, @walk_next
+    bra z=0, @relocate_cell
+    call always, @walk_next_row
+    bra z=0, @relocate_row
+    call always, @walk_next_plane
+    bra z=0, @relocate_plane
+    bra always, @finish
+clear_jobs:
+    bra always, @reset_cache
+# Fill the invisible map columns with their immutable common pattern bytes.
+# Config ROM low/mode, destination, row count. One plane per command.
+padding:
+    call always, @config
+    ld r4, 80
+    ld a, (r4)
+    ld ext6, a
+    ld r4, 81
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+    ld r4, 82
+    ld a, (r4)
+    ld B[a0], a
+padding_row:
+    ld r4, a0
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 0000
+    ld a, 0008
+    ld B[a1], a
+padding_zero:
+    ld ext4, x
+    ld r4, a1
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @padding_zero
+    ld a, 0010
+    ld B[a1], a
+padding_pattern:
+    ld a, ext1
+    ld ext4, a
+    ld r4, a1
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @padding_pattern
+    ld r4, a0
+    ld a, (r4)
+    addi 40
+    ld (r4), a
+    ld r4, 83
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @padding_row
+    bra always, @finish
+# Scan pending jobs in physical VRAM order. Ready/reference bits distinguish
+# queued sources from free links. Return sources, slots and coalesced runs;
+# gather only this frozen batch into the requested bank.
+# Config start slot, staging address. Out config[29]=runs,[30]=next,[31]=count.
+batch:
+    call always, @config
+    ld r4, 80
+    ld a, (r4)
+    ld B[a0], a
+    ld a, 0000
+    ld B[a1], a
+batch_scan:
+    ld r4, a0
+    ld a, (r4)
+    cmpi a, 0800
+    bra z=1, @batch_scanned
+    addi a, ec10
+    call always, @dread
+    andi a, 0012
+    cmpi 02
+    bra z=0, @batch_skip
+    ld r4, a0
+    ld a, (r4)
+    addi a, f410
+    call always, @dread
+    cmpi a, ffff
+    bra z=1, @batch_skip
+    ld B[a2], a
+    ld r4, a1
+    ld a, (r4)
+    addi a, fc30
+    ld r4, a2
+    ld x, (r4)
+    call always, @dwrite
+    ld r4, a1
+    ld a, (r4)
+    addi a, fc70
+    ld r4, a0
+    ld x, (r4)
+    call always, @dwrite
+    ld r4, a0
+    ld a, (r4)
+    addi a, f410
+    ld x, ffff
+    call always, @dwrite
+    ld r4, a1
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+batch_skip:
+    ld r4, a0
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, a1
+    ld a, (r4)
+    cmpi a, 0040
+    bra z=0, @batch_scan
+batch_scanned:
+    ld r4, 62
+    ld a, (r4)
+    ld r4, a1
+    sub a, (r4)
+    ld B[62], a
+    ld r4, a0
+    ld x, (r4)
+    ld a, fc2e
+    call always, @dwrite
+    ld r4, a1
+    ld x, (r4)
+    ld a, fc2f
+    call always, @dwrite
+    ld r4, a1
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @finish
+    call always, @coalesce
+    ld r4, a1
+    ld a, (r4)
+    ld B[02], a
+    ld a, fc30
+    ld B[08], a
+    ld r4, 81
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld ext6, fc30
+    ld ext6, 0818
+    ld -, ext1
+    bra always, @gather_tile
+# Freeze [source-byte-offset,destination-byte-address,length-bytes] runs.
+coalesce:
+    ld a, 0000
+    ld B[a3], a
+    ld B[a4], a
+    ld B[a5], a
+    ld B[a8], a
+    ld B[a9], a
+    ld a, fcb0
+    ld B[aa], a
+run_tile:
+    ld r4, a5
+    ld a, (r4)
+    addi a, fc70
+    call always, @dread
+    ld B[a6], a
+    ld r4, a8
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @run_start
+    ld r4, a7
+    ld a, (r4)
+    ld r4, a8
+    add a, (r4)
+    ld r4, a6
+    cmp a, (r4)
+    bra z=1, @run_extend
+    call always, @run_flush
+run_start:
+    ld r4, a6
+    ld a, (r4)
+    ld B[a7], a
+    ld r4, a5
+    ld a, (r4)
+    ld B[a9], a
+    ld a, 0000
+    ld B[a8], a
+run_extend:
+    ld r4, a8
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, a5
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, a1
+    cmp a, (r4)
+    bra z=0, @run_tile
+    call always, @run_flush
+    ld r4, a4
+    ld x, (r4)
+    ld a, fc2d
+    call always, @dwrite
+    ret
+run_flush:
+    ld r4, aa
+    ld a, (r4)
+    ld ext6, a
+    ld ext6, 0818
+    ld ext4, -
+    ld r4, a9
+    ld a, (r4)
+    call always, @times32
+    ld ext4, a
+    ld r4, a7
+    ld a, (r4)
+    call always, @times32
+    ld ext4, a
+    ld r4, a8
+    ld a, (r4)
+    call always, @times32
+    ld ext4, a
+    ld r4, aa
+    ld a, (r4)
+    addi 03
+    ld (r4), a
+    ld r4, a4
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ret
+times32:
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ret
+error:
+    ld st, 0000
+    ld ext3, dead
+error_halt:
+    bra always, @error_halt
+
+iram_end:
+org 1400
+# Cache metadata, all word addresses:
+# IDs C800..CFFF; hash slot+1 E410..EC0F; flags EC10..F40F;
+# jobs/free links F410..FC0F; local lookup 4800..4FFF.
+# Flags: current photo1,next2,current UI4,next UI8,ready10,common20,
+# unusable40; high byte is the clip's eight-pose usage mask.
+# B60 prediction enabled, B61 clock hand, B62 queued jobs, B63 top bucket.
+# B40..5F free-list heads, A00..FF mask-priority lookup.
+# Hash input B10 ID; output B11 slot/FFFF, B12 bucket, B13 insertion.
+hash_find:
+    call always, @hash_value
+    ld B[12], a
+    ld a, ffff
+    ld B[13], a
+    ld a, 0800
+    ld B[14], a
+hash_probe:
+    ld r4, 12
+    ld a, (r4)
+    addi a, e410
+    call always, @dread
+    cmpi 00
+    bra z=1, @hash_empty
+    cmpi a, ffff
+    bra z=1, @hash_tombstone
+    subi 01
+    ld B[11], a
+    addi a, c800
+    call always, @dread
+    ld r4, 10
+    cmp a, (r4)
+    bra z=1, @hash_return
+    bra always, @hash_next
+hash_tombstone:
+    ld r4, 13
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=0, @hash_next
+    ld r4, 12
+    ld a, (r4)
+    ld B[13], a
+hash_next:
+    ld r4, 12
+    ld a, (r4)
+    addi 01
+    andi a, 07ff
+    ld (r4), a
+    ld r4, 14
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @hash_probe
+    bra always, @hash_absent
+hash_empty:
+    ld r4, 13
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=0, @hash_absent
+    ld r4, 12
+    ld a, (r4)
+    ld B[13], a
+hash_absent:
+    ld a, ffff
+    ld B[11], a
+hash_return:
+    ret
+# Cache resolve: current unique tile in Ba2, global ID in B10.
+cached:
+    ld r4, 10
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @cached_blank
+    ld B[71], a
+    call always, @hash_find
+    ld r4, 11
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=0, @cached_found
+    ld r4, 60
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @clock_begin
+bucket_slot:
+    ld r4, 63
+    ld a, (r4)
+    addi 40
+    ld r4, a
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=0, @bucket_pop
+    ld r4, 63
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @error
+    subi 01
+    ld (r4), a
+    bra always, @bucket_slot
+bucket_pop:
+    ld B[70], a
+    addi a, f410
+    call always, @dread
+    ld x, a
+    ld r4, 63
+    ld a, (r4)
+    addi 40
+    ld r4, a
+    ld (r4), x
+    bra always, @replace_slot
+clock_begin:
+    ld a, 0800
+    ld B[79], a
+clock_slot:
+    ld r4, 61
+    ld a, (r4)
+    ld B[70], a
+    addi 01
+    andi a, 07ff
+    ld (r4), a
+    ld r4, 70
+    ld a, (r4)
+    addi a, ec10
+    call always, @dread
+    andi a, 006f
+    bra z=1, @replace_slot
+    ld r4, 79
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @clock_slot
+    bra always, @error
+replace_slot:
+    ld r4, 70
+    ld a, (r4)
+    addi a, c800
+    call always, @dread
+    cmpi a, ffff
+    bra z=1, @insert_slot
+    ld B[10], a
+    call always, @hash_find
+    ld r4, 12
+    ld a, (r4)
+    addi a, e410
+    ld x, ffff
+    call always, @dwrite
+insert_slot:
+    ld r4, 71
+    ld a, (r4)
+    ld B[10], a
+    call always, @hash_find
+    ld r4, 13
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=1, @error
+    addi a, e410
+    ld B[72], a
+    ld r4, 70
+    ld a, (r4)
+    addi 01
+    ld x, a
+    ld r4, 72
+    ld a, (r4)
+    call always, @dwrite
+    ld r4, 70
+    ld a, (r4)
+    ld B[11], a
+    addi a, c800
+    ld r4, 71
+    ld x, (r4)
+    call always, @dwrite
+    ld r4, 70
+    ld a, (r4)
+    addi a, ec10
+    ld x, 0000
+    call always, @dwrite
+cached_found:
+    ld r4, 11
+    ld a, (r4)
+    ld B[70], a
+    addi a, ec10
+    call always, @dread
+    ld B[73], a
+    andi a, 0030
+    cmpi 00
+    bra z=0, @cached_pin
+    ld r4, 73
+    ld a, (r4)
+    andi 02
+    bra z=0, @cached_pin
+    call always, @job_source
+    ld x, a
+    ld r4, 70
+    ld a, (r4)
+    addi a, f410
+    call always, @dwrite
+    ld r4, 62
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+cached_pin:
+    ld r4, 8b
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @cached_ui
+    ld r4, a2
+    ld a, (r4)
+    ld r4, 8c
+    add a, (r4)
+    ld ext6, a
+    ld r4, 8d
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+    ld a, ext1
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld B[74], a
+    ld r4, 73
+    ld a, (r4)
+    andi a, 00ff
+    ld r4, 74
+    or a, (r4)
+    bra always, @cached_flags
+cached_ui:
+    ld r4, 73
+    ld a, (r4)
+    ori 08
+cached_flags:
+    ori 02
+    ld x, a
+    ld r4, 70
+    ld a, (r4)
+    addi a, ec10
+    call always, @dwrite
+    ld r4, 70
+    ld a, (r4)
+    ret
+cached_blank:
+    ld a, 0000
+    ret
+# Reset pending/cancelled state, clear pose masks, rebuild tombstone-free hash.
+reset_cache:
+    ld st, 0020
+    ld ext6, e410
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 0000
+    ld a, 0800
+    ld B[75], a
+reset_hash:
+    ld ext4, x
+    ld r4, 75
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @reset_hash
+    ld B[60], a
+    # Gameplay overlays also use B61. Never inherit their value as a VRAM slot.
+    ld B[61], a
+    ld B[62], a
+    ld B[75], a
+reset_slot:
+    ld r4, 75
+    ld a, (r4)
+    addi a, f410
+    ld x, ffff
+    call always, @dwrite
+    ld r4, 75
+    ld a, (r4)
+    addi a, ec10
+    call always, @dread
+    andi 75
+    ld B[76], a
+    ld x, a
+    ld r4, 75
+    ld a, (r4)
+    addi a, ec10
+    call always, @dwrite
+    ld r4, 76
+    ld a, (r4)
+    andi 10
+    bra z=0, @reset_insert
+    ld r4, 75
+    ld a, (r4)
+    addi a, c800
+    ld x, ffff
+    call always, @dwrite
+    bra always, @reset_next
+reset_insert:
+    ld r4, 75
+    ld a, (r4)
+    addi a, c800
+    call always, @dread
+    ld B[10], a
+    call always, @hash_find
+    ld r4, 75
+    ld a, (r4)
+    addi 01
+    ld x, a
+    ld r4, 13
+    ld a, (r4)
+    addi a, e410
+    call always, @dwrite
+reset_next:
+    ld r4, 75
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi a, 0800
+    bra z=0, @reset_slot
+    bra always, @finish
+# Config IDs ROM low/mode, masks ROM low/mode, pattern count.
+load_masks:
+    call always, @config
+    ld a, 0001
+    ld B[75], a
+masks_tile:
+    ld r4, 75
+    ld a, (r4)
+    ld r4, 84
+    cmp a, (r4)
+    bra z=1, @finish
+    ld r4, 80
+    add a, (r4)
+    ld ext6, a
+    ld r4, 81
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+    ld a, ext1
+    ld B[10], a
+    call always, @hash_find
+    ld r4, 11
+    ld a, (r4)
+    cmpi a, ffff
+    bra z=1, @masks_next
+    ld B[70], a
+    addi a, ec10
+    call always, @dread
+    andi a, 00ff
+    ld B[76], a
+    ld r4, 75
+    ld a, (r4)
+    ld r4, 82
+    add a, (r4)
+    ld ext6, a
+    ld r4, 83
+    ld a, (r4)
+    ld ext6, a
+    ld -, ext1
+    ld a, ext1
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 76
+    or a, (r4)
+    ld x, a
+    ld r4, 70
+    ld a, (r4)
+    addi a, ec10
+    call always, @dwrite
+masks_next:
+    ld r4, 75
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    bra always, @masks_tile
+# Config pose bit and eight next-use distances; construct 256 mask priorities
+# in internal A RAM, then bucket all available slots by farthest next use.
+# UI jobs carry atlas identities; clip jobs carry decoded DRAM word addresses.
+job_source:
+    ld r4, 8b
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @job_clip
+    ld r4, 71
+    ld a, (r4)
+    ret
+job_clip:
+    ld r4, a2
+    ld a, (r4)
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    mod always, shl
+    ld r4, 8a
+    add a, (r4)
+    ret
+
+# Arithmetic equivalent of the former per-ID ROM hash table.
+hash_value:
+    ld r4, 10
+    ld x, (r4)
+    ld y, 79b1
+    ld a, p
+    mod always, shr
+    ld B[12], a
+    ld a, x
+    andi a, 8000
+    bra z=1, @hash_unsigned
+    ld r4, 12
+    ld a, (r4)
+    addi a, 79b1
+    ld (r4), a
+hash_unsigned:
+    ld y, 9e37
+    ld a, p
+    mod always, shr
+    ld a, ext7
+    ld r4, 12
+    add a, (r4)
+    andi a, ffff
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    andi a, 07ff
+    ret
+
+predict:
+    call always, @config
+    call always, @rehash
+    ld r0, 00
+    ld (r0), 001f
+    ld a, 0001
+    ld B[75], a
+    ld a, 0081
+    ld B[76], a
+priority_bit:
+    ld r4, 76
+    ld a, (r4)
+    ld r4, a
+    ld a, (r4)
+    ld B[77], a
+    ld a, 0000
+    ld B[78], a
+priority_mask:
+    ld r4, 78
+    ld a, (r4)
+    ld r0, a
+    ld a, (r0)
+    ld r4, 77
+    cmp a, (r4)
+    bra n=1, @priority_store
+    ld a, (r4)
+priority_store:
+    ld x, a
+    ld r4, 78
+    ld a, (r4)
+    ld r4, 75
+    add a, (r4)
+    ld r0, a
+    ld (r0), x
+    ld r4, 78
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 75
+    cmp a, (r4)
+    bra z=0, @priority_mask
+    ld r4, 76
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    ld r4, 75
+    ld a, (r4)
+    mod always, shl
+    ld (r4), a
+    cmpi a, 0100
+    bra z=0, @priority_bit
+    ld r4, 40
+    ld x, ffff
+heads_clear:
+    ld (r4+!), x
+    ld a, r4
+    cmpi 60
+    bra z=0, @heads_clear
+    ld a, 001f
+    ld B[63], a
+    ld a, 0800
+    ld B[75], a
+predict_slot:
+    ld r4, 75
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    addi a, ec10
+    call always, @dread
+    ld B[76], a
+    andi a, 006f
+    bra z=0, @predict_next
+    ld r4, 76
+    ld a, (r4)
+    andi a, ff00
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    mod always, shr
+    ld B[77], a
+    ld r4, 80
+    and a, (r4)
+    bra z=1, @predict_free
+    ld r4, 76
+    ld a, (r4)
+    ori 02
+    ld x, a
+    ld r4, 75
+    ld a, (r4)
+    addi a, ec10
+    call always, @dwrite
+    bra always, @predict_next
+predict_free:
+    ld r4, 77
+    ld a, (r4)
+    ld r0, a
+    ld a, (r0)
+    addi 40
+    ld B[78], a
+    ld r4, a
+    ld x, (r4)
+    ld r4, 75
+    ld a, (r4)
+    addi a, f410
+    call always, @dwrite
+    ld r4, 75
+    ld x, (r4)
+    ld r4, 78
+    ld a, (r4)
+    ld r4, a
+    ld (r4), x
+predict_next:
+    ld r4, 75
+    ld a, (r4)
+    cmpi 00
+    bra z=0, @predict_slot
+    ld a, 0001
+    ld B[60], a
+    bra always, @finish
+# Commit current/next ownership only after VBlank publishes both maps.
+# Config0: full UI ownership switch (1) or portrait-only switch (0).
+commit:
+    call always, @config
+    ld a, 0000
+    ld B[75], a
+commit_slot:
+    ld r4, 75
+    ld a, (r4)
+    addi a, ec10
+    call always, @dread
+    ld B[76], a
+    andi a, fff0
+    ld B[77], a
+    ld r4, 80
+    ld a, (r4)
+    cmpi 00
+    bra z=1, @commit_keep_ui
+    ld r4, 76
+    ld a, (r4)
+    andi 08
+    mod always, shr
+    bra always, @commit_ui
+commit_keep_ui:
+    ld r4, 76
+    ld a, (r4)
+    andi 04
+commit_ui:
+    ld r4, 77
+    or a, (r4)
+    ld B[77], a
+    ld r4, 76
+    ld a, (r4)
+    andi 02
+    mod always, shr
+    ld r4, 77
+    or a, (r4)
+    ld x, a
+    ld r4, 75
+    ld a, (r4)
+    addi a, ec10
+    call always, @dwrite
+    ld r4, 75
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi a, 0800
+    bra z=0, @commit_slot
+    bra always, @finish
+
+# Bound lookup cost during long playback: discard eviction tombstones before
+# each allocation pass. Preserve ownership, masks and unuploaded UI jobs.
+rehash:
+    ld ext6, e410
+    ld ext6, 0818
+    ld ext4, -
+    ld x, 0000
+    ld a, 0800
+    ld B[7b], a
+rehash_clear:
+    ld ext4, x
+    ld r4, 7b
+    ld a, (r4)
+    subi 01
+    ld (r4), a
+    bra z=0, @rehash_clear
+    ld B[7b], a
+rehash_slot:
+    ld r4, 7b
+    ld a, (r4)
+    addi a, c800
+    call always, @dread
+    cmpi a, ffff
+    bra z=1, @rehash_next
+    ld B[10], a
+    call always, @hash_find
+    ld r4, 7b
+    ld a, (r4)
+    addi 01
+    ld x, a
+    ld r4, 13
+    ld a, (r4)
+    addi a, e410
+    call always, @dwrite
+rehash_next:
+    ld r4, 7b
+    ld a, (r4)
+    addi 01
+    ld (r4), a
+    cmpi a, 0800
+    bra z=0, @rehash_slot
+    ret

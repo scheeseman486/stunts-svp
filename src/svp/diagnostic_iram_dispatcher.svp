@@ -1,0 +1,41 @@
+# Private numerical dispatcher: install the exact production divider in IRAM.
+org 0400
+    ld st, 0000
+    ld ext7, 0000
+    bra always, 04c0
+org 0420
+wait:
+    ld st, 0000
+    ld ext7, 0000
+    ld a, ext0
+    andi 02
+    bra z=1, @wait
+    ld a, ext3
+    ld B[00], a
+    bra always, b400
+org 04a0
+    ld st, 0000
+    ld ext7, 0000
+    ld r4, 00
+    ld a, (r4)
+    ld ext3, a
+    bra always, 0420
+org 04c0
+    ld r0, 00
+    ld a, e000
+    ld (r0), a
+    ld ext6, 8300
+    ld ext6, 081c
+    ld ext4, -
+    ld x, 0100
+word:
+    ld a, ((r0))
+    ld ext4, a
+    ld a, x
+    subi 01
+    ld x, a
+    bra z=0, @word
+    ld st, 0000
+    ld ext7, 0000
+    ld ext3, b007
+    bra always, 0420
