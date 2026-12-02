@@ -30,7 +30,7 @@ Probably a thin distinction, but I did spend a lot of time in GIMP.
 Bug reports are welcome, though keep in mind the physics behaviour in Stunts
 1.1 is pretty wacky and bugged and that has been carried over.
 
-This project is based off re-stunts, [third-party.md](third-party.md) contains
+This project is based off chocolate stunts and re-stunts, [third-party.md](third-party.md) contains
 attributions. 
 
 ## Why
