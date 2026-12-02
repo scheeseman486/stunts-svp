@@ -56,7 +56,9 @@ def replay_snapshot_command(drive, replay):
     bundled = os.environ.get('STUNTS_TYPED_REPLDUMP')
     args = ['--data-dir', drive, replay, '1']
     if bundled:
-        return [bundled, *args]
+        # The replay loader can copy a long Windows path into a legacy
+        # directory field. Resolve the basename relative to the data directory.
+        return [bundled, '--data-dir', drive, replay.name, '1']
     return [
         'gdb', '-nx', '--batch', '-ex', 'set startup-with-shell off',
         '-ex', 'set debuginfod enabled off', '-ex', 'break update_gamestate',
