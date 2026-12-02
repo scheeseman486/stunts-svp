@@ -157,11 +157,14 @@ def main():
             raise AssertionError(('unreachable picker owner',start,target))
         terrain_selection=[step(32,e['focus'],1)]+route((0,0,0),(10,1,0))+[step(64,e['terrain'],1)]
         save=enter+terrain_selection+[step(64,e['track']+901+12*30+12,1,1)]
-        save += [step(32,e['focus'],1),step(32,e['focus'],2)]
-        save += [step(8,e['button'],i) for i in range(1,4)]
+        buttons=[step(32,e['focus'],1),step(32,e['focus'],2)]
+        select_load=[step(2,e['button'],1)]
+        select_save=[*select_load,step(2,e['button'],3)]
+        select_help=[step(1,e['button'],4)]
+        save += buttons+select_save
         save_ordinary_end=len(save)
         save += [step(64,e['dialog'],3),step(64,e['dialog'],4),step(1,e['name'],ord('W'),1),step(128,e['dialog'],0)]
-        legacy_save=enter+[step(32,e['focus'],1)]+[step(2,e['py'],i)for i in range(1,7)]+[step(8,e['page'],i)for i in range(1,11)]+[step(1,e['py'],i)for i in range(5,-1,-1)]+[step(8,e['px'],1),step(64,e['terrain'],1)]+save[len(enter)+len(terrain_selection):]
+        legacy_save=enter+[step(32,e['focus'],1)]+[step(2,e['py'],i)for i in range(1,7)]+[step(8,e['page'],i)for i in range(1,11)]+[step(1,e['py'],i)for i in range(5,-1,-1)]+[step(8,e['px'],1),step(64,e['terrain'],1)]+save[len(enter)+len(terrain_selection):][:2]+[step(8,e['button'],i)for i in (1,2,3)]+save[save_ordinary_end:]
         def legacy_lines(name,region):
             lines=(out/(region+'-'+name+'.steps')).read_text().splitlines()
             if name=='save':
@@ -169,23 +172,23 @@ def main():
                 # the same terrain/save operation using their original inputs.
                 lines=lines[:1]+[' '.join(f'{v:x}'if i<3 else str(v)for i,v in enumerate(row))for row in legacy_save]
             return lines
-        load=enter+[step(32,e['focus'],1),step(32,e['focus'],2),step(8,e['button'],1),step(64,e['dialog'],2),step(64,e['track']+901+12*30+12,1,1)]
-        delete=enter+[step(32,e['focus'],1),step(32,e['focus'],2),step(8,e['button'],1),step(64,e['dialog'],2),step(32,e['dialog'],6),step(64,e['dialog'],2)]
+        load=enter+buttons+select_load+[step(64,e['dialog'],2),step(64,e['track']+901+12*30+12,1,1)]
+        delete=enter+buttons+select_load+[step(64,e['dialog'],2),step(32,e['dialog'],6),step(64,e['dialog'],2)]
         mouse=enter+[step(0,e['dialog'],1,mouse=1,x=230,y=166),step(0,e['track']+900,4,1,mouse=1,x=130,y=132)]
         refresh=enter+[step(0,e['vx'],21,mouse=1,x=167,y=174),step(0,e['vy'],21,mouse=1,x=183,y=164),step(0,e['vx'],0,mouse=1,x=35,y=174),step(0,e['vy'],0,mouse=1,x=183,y=26)]
         stock_race=[step(0,sym['menu_active'],1),step(64,sym['menu_active'],0)]
         editor_race=enter+[step(128,sym['editor_custom_active'],1),step(0,sym['menu_active'],1),step(64,sym['menu_active'],0)]
-        help_race=enter+[step(32,e['focus'],1),step(32,e['focus'],2)]+[step(8,e['button'],i)for i in range(1,5)]+[step(64,e['dialog'],9),step(16,e['dialog'],0),step(128,sym['editor_custom_active'],1),step(0,sym['menu_active'],1),step(64,sym['menu_active'],0)]
+        help_race=enter+buttons+select_help+[step(64,e['dialog'],9),step(16,e['dialog'],0),step(128,sym['editor_custom_active'],1),step(0,sym['menu_active'],1),step(64,sym['menu_active'],0)]
         cursor=enter+[step(8,e['column'],i) for i in (13,14,15)]+[step(4,e['column'],i) for i in (14,13,12)]
         scroll=enter+[step(8,e['column'],i) for i in range(13,22)]+[step(2,e['row'],i) for i in range(13,22)]+[step(4,e['column'],i) for i in range(20,10,-1)]+[step(1,e['row'],i) for i in range(20,10,-1)]
         paint=enter+[step(1,e['row'],11),step(64,e['track']+(29-11)*30+12,1,1),step(16,e['track']+(29-11)*30+12,0,1)]
-        help_reopen=enter+[step(32,e['focus'],1),step(32,e['focus'],2)]+[step(8,e['button'],i)for i in range(1,5)]
+        help_reopen=enter+buttons+select_help
         help_reopen += [step(64,e['dialog'],9),step(16,e['dialog'],0)]*3
         help_reopen += [step(32,e['focus'],0),step(1,e['row'],11),step(64,e['track']+(29-11)*30+12,1,1),step(32,e['focus'],1),step(32,e['focus'],2)]
         help_reopen += [step(64,e['dialog'],9),step(16,e['dialog'],0)]*2
         # Exercise another prepared family before reopening Help.
-        help_reopen += [step(4,e['button'],3),step(64,e['dialog'],3),step(16,e['dialog'],0)]
-        help_reopen += [step(8,e['button'],4),step(64,e['dialog'],9),step(16,e['dialog'],0),step(64,e['dialog'],9)]
+        help_reopen += [step(1,e['button'],3),step(64,e['dialog'],3),step(16,e['dialog'],0)]
+        help_reopen += [step(2,e['button'],4),step(64,e['dialog'],9),step(16,e['dialog'],0),step(64,e['dialog'],9)]
         gates=enter+[step(64,e['placement_error'],4),step(1,e['row'],11),step(64,e['track']+(29-11)*30+12,1,1)]+terrain_selection+[step(64,e['placement_error'],2)]
         main_menu=[step(0,sym['menu_active'],1)]+[step(2,sym['menu_track_index'],i) for i in (1,2,3,4,5,6,0)]+[step(8,sym['menu_column'],1)]+[step(2,sym['menu_car_index'],i) for i in (10,0,1,2)]+[step(16,sym['menu_column'],2)]+[step(2,sym['menu_opponent_index'],i) for i in (1,2,3,4,5,0)]
         picker=enter+[step(32,e['focus'],1)]
@@ -204,12 +207,17 @@ def main():
         large_scroll=enter+[step(32,e['focus'],1)]+route((0,0,0),(page,x,y))+[step(64,e['selected'],piece)]+scroll[2:]
         large_scroll_start=len(large_scroll)-len(scroll[2:])-1
         horizon_choices=enter+[step(32,e['focus'],1),step(32,e['focus'],2),step(64,e['dialog'],1)]+[step(2,e['choice'],i) for i in (4,5,0,1,2,3)]+[step(1,e['choice'],i) for i in (2,1,0,5,4,3)]+[step(16,e['dialog'],0)]
-        slot_choices=enter+[step(32,e['focus'],1),step(32,e['focus'],2),step(8,e['button'],1),step(64,e['dialog'],2)]+[step(2,e['choice'],i) for i in range(1,8)]+[step(1,e['choice'],i) for i in range(6,-1,-1)]+[step(16,e['dialog'],0)]
-        name_choices=enter+[step(32,e['focus'],1),step(32,e['focus'],2)]+[step(8,e['button'],i) for i in range(1,4)]+[step(64,e['dialog'],3),step(64,e['dialog'],4)]+[step(8,e['caret'],i) for i in range(1,8)]+[step(4,e['caret'],i) for i in range(6,-1,-1)]+[step(1,e['name'],ord('W'),1)]
+        slot_choices=enter+buttons+select_load+[step(64,e['dialog'],2)]+[step(2,e['choice'],i) for i in range(1,8)]+[step(1,e['choice'],i) for i in range(6,-1,-1)]+[step(16,e['dialog'],0)]
+        name_choices=enter+buttons+select_save+[step(64,e['dialog'],3),step(64,e['dialog'],4)]+[step(8,e['caret'],i) for i in range(1,8)]+[step(4,e['caret'],i) for i in range(6,-1,-1)]+[step(1,e['name'],ord('W'),1)]
+        button_navigation=enter+buttons+[
+            step(pad,e['button'],button) for pad,button in
+            [(1,4),(1,3),(8,5),(8,3),(4,5),(1,2),(4,1),(8,2),
+             (2,5),(2,4),(2,0),(2,1),(2,3),(2,4)]]
         for region in ['ntsc','pal']:
             saved=None
             cases=[('main-menu',main_menu,None,0),('enter',enter,None,0),('cursor',cursor,None,0),('paint',paint,None,0),('scroll',scroll,None,0),('refresh',refresh,None,1),('gates',gates,None,0),('picker',picker,None,0),('large-scroll',large_scroll,None,0),('horizon-choices',horizon_choices,None,0),('slot-choices',slot_choices,'full',0),('name-choices',name_choices,None,0),('save',save,None,0),('load',load,'save',0),('delete',delete,'save',0),('mouse',mouse,None,1),('race-stock',stock_race,None,0),('race-editor',editor_race,None,0)]
             cases.append(('help-reopen',help_reopen,'full',0))
+            cases.append(('button-navigation',button_navigation,None,0))
             cases.append(('race-help',help_race,None,0))
             for name,steps,input_save,variant in cases:
                 if args.case and name!=args.case and not(args.case=='race' and name.startswith('race-')):continue

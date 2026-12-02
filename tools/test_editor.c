@@ -206,6 +206,18 @@ static void polish_checks(void) {
     editor_mouse(&e,40,30,0,0);assert(e.focus==ED_MAP);e.column=3;
     editor_mouse(&e,40,30,0,0);assert(e.column==3);cases++;
 
+    const u16 directions[] = {PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT};
+    const u16 destinations[6][4] = {
+        {4, 1, 0, 0}, {0, 3, 2, 2}, {0, 5, 1, 1},
+        {1, 4, 5, 5}, {3, 0, 4, 4}, {2, 4, 3, 3},
+    };
+    for(u16 button=0;button<6;button++)for(u16 direction=0;direction<4;direction++){
+        e.focus=ED_BUTTONS;e.button=button;
+        editor_event(&e,directions[direction]);
+        assert(e.focus==ED_BUTTONS&&e.button==destinations[button][direction]);
+        cases++;
+    }
+
     for(u16 button=1;button<=2;button++) {
         editor_begin(&e,&s,editor_stock_tracks[3],"DEFAULT");
         e.focus=ED_BUTTONS;e.button=button;e.track[900]=4;e.dirty=1;

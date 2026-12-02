@@ -404,9 +404,15 @@ void editor_event(Editor *e,u16 p) {
             if(p&PAD_A)pick(e);
         }
     } else {
-        if(p&(PAD_LEFT|PAD_UP))e->button=e->button?e->button-1:5;
-        if(p&(PAD_RIGHT|PAD_DOWN))e->button=(e->button+1)%6;
-        /* Buttons are Horizon, Load, New, Save, Help, Done. Help uses title. */
+        /* Visual rows are Help, Horizon, Load/New, and Save/Done.
+           Full-width rows enter the left column when moving into a pair. */
+        static const u8 up[] = {4, 0, 0, 1, 3, 2};
+        static const u8 down[] = {1, 3, 5, 4, 0, 4};
+        static const u8 across[] = {0, 2, 1, 5, 4, 3};
+        if(p&PAD_UP)e->button=up[e->button];
+        else if(p&PAD_DOWN)e->button=down[e->button];
+        else if(p&(PAD_LEFT|PAD_RIGHT))e->button=across[e->button];
+        /* Help uses the title. */
         if(p&PAD_A){if(e->button==4)e->dialog=ED_HELP;else button(e);}
     }
 }
