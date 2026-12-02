@@ -21,10 +21,12 @@ The game has the original suite of tracks and cars, opponents and simulation mod
 running at 20hz with framerate usually hitting somewhere in that ballpark, though
 opponents are simulated at 10hz and interpolated. LODs are also a bit more aggressive.
 The cockpits were modified to conform to 256px wide (from 320) and a de-duplicated
-tilemap, no AI was used to create new graphics, though some tooling was used to assist
-in implementing them into the game and to assist in palette conversion.
+tilemap, no genAI was used to create or transform graphics, though some tooling was
+used to assist in implementing them into the game and to assist in palette conversion.
+Probably a thin distinction, but I did spend a lot of time in GIMP.
 
-This project is based off re-stunts, [third-party.md](third-party.md) contains attributions.
+This project is based off re-stunts, [third-party.md](third-party.md) contains
+attributions.
 
 ## Why
 
@@ -63,7 +65,7 @@ Choose **Track → New/Edit Tracks** to open the track editor. In the editor,
 selects, **B** erases or cancels, and **Start** finishes editing.
 
 To use a mouse in the menus, track editor, and replay controls, use controller
-port 2 as a Mega Mouse. The mouse can't be used for steering, however.
+port 2 with a Mega Mouse. The mouse can't be used for steering, however.
 
 ### ROM builder
 
