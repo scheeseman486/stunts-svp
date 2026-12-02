@@ -142,7 +142,10 @@ def build_windows_helpers():
          f'-DSDL3_DIR={sdl / "lib/cmake/SDL3"}', '-DRESTUNTS_SYSTEM_SDL=ON',
          '-DRESTUNTS_BUILD_LAUNCHER=OFF', '-DRESTUNTS_BUILD_TESTS=OFF',
          '-DCMAKE_BUILD_TYPE=Debug'])
-    run(['cmake', '--build', native, '--target', 'repldump', '-j1'])
+    targets = ['repldump']
+    if (ROOT / 'tools/typed_replay_snapshot.c').is_file():
+        targets.append('stunts_adlib_reference')
+    run(['cmake', '--build', native, '--target', *targets, '-j1'])
     objects = sorted((native / 'CMakeFiles/repldump.dir').rglob('*.obj'))
     objects = [path for path in objects if path.name != 'repldump.c.obj']
     if not objects:
@@ -221,7 +224,6 @@ def stage_gui(runtime):
 
 def stage(runtime, project, linux_sdcc):
     compiler()
-    build_windows_helpers()
     python = runtime / 'windows'
     python.mkdir()
     with ZipFile(download('python-3.12.10-embed-amd64.zip')) as archive:
@@ -246,6 +248,8 @@ def stage(runtime, project, linux_sdcc):
         CACHE / 'replay/intro-studio-trace.exe':
             project / '.cache/tooling/rom-builder/intro-studio-trace.exe',
         CACHE / 'replay/SDL3.dll': python / 'SDL3.dll',
+        CACHE / 'replay/nuked-opl2.dll': python / 'nuked-opl2.dll',
+        CACHE / 'replay/stunts_adlib_reference.exe': python / 'stunts_adlib_reference.exe',
     }
     for source, destination in files.items():
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -255,6 +259,7 @@ def stage(runtime, project, linux_sdcc):
 
     (runtime / 'runtime.json').write_text(json.dumps({
         'platform': 'win32', 'python': 'windows/python.exe',
+        'music_reference': 'windows/stunts_adlib_reference.exe',
         'repldump': 'project/.cache/tooling/restunts-debug/repldump.exe',
         'm68k_prefix': (Path('project') / WINDOWS_SDK_DEST / 'bin/m68k-elf-').as_posix(),
     }))

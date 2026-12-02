@@ -4,6 +4,7 @@ from pathlib import Path
 import argparse
 import hashlib, json, os, shutil, struct, subprocess, zipfile
 from oracle import generated, run_dos, replay_info
+from typed_replay import replay_snapshot_command
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "work/game-presets"
@@ -50,27 +51,7 @@ def main():
     )
     with (BUILD / "snapshot.log").open("w") as log:
         subprocess.run(
-            [
-                "gdb",
-                "-nx",
-                "--batch",
-                "-ex",
-                "set startup-with-shell off",
-                "-ex",
-                "set debuginfod enabled off",
-                "-ex",
-                "break update_gamestate",
-                "-ex",
-                "run",
-                "-ex",
-                "source tools/simulation_snapshot_gdb.py",
-                "--args",
-                str(ROOT / ".cache/tooling/restunts-debug/repldump"),
-                "--data-dir",
-                str(drive),
-                str(drive / "D20.RPL"),
-                "1",
-            ],
+            replay_snapshot_command(drive, drive / "D20.RPL"),
             cwd=ROOT,
             env=env,
             check=True,
@@ -79,10 +60,11 @@ def main():
             timeout=30,
         )
     assert snapshot.is_file()
+    env.pop("STUNTS_SNAPSHOT")
     with (BUILD / "native.log").open("w") as log:
         subprocess.run(
             [
-                str(ROOT / ".cache/tooling/restunts-debug/repldump"),
+                os.environ.get("STUNTS_TYPED_REPLDUMP", str(ROOT / ".cache/tooling/restunts-debug/repldump")),
                 "--data-dir",
                 str(drive),
                 str(drive / "D20.RPL"),

@@ -1,0 +1,60 @@
+name: Package ROM builders
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86-64 AppImage
+            platform: appimage
+            artifact: stunts-svp-linux-x86_64-appimage
+            filename: stunts-rom-builder-x86_64.AppImage
+          - name: Windows x64
+            platform: windows
+            artifact: stunts-svp-windows-x64
+            filename: stunts-rom-builder.exe
+    env:
+      BUILDER_PLATFORM: ${{ matrix.platform }}
+      BUILDER_FILENAME: ${{ matrix.filename }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build packaging environment
+        run: |
+          cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          echo "BUILD_CPU=$cpu" >> "$GITHUB_ENV"
+          docker build --target "$BUILDER_PLATFORM" -t stunts-svp-builder \
+            -f tools/appimage-build.Dockerfile tools
+
+      - name: Compile and package builder
+        run: |
+          mkdir "$RUNNER_TEMP/stunts-builder"
+          docker run --rm --cpuset-cpus "$BUILD_CPU" --user "$(id -u):$(id -g)" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/source,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP/stunts-builder,target=/out" \
+            -w /source stunts-svp-builder \
+            python3 tools/build_release_builder.py --platform "$BUILDER_PLATFORM" \
+              --output "/out/$BUILDER_FILENAME"
+          cd "$RUNNER_TEMP/stunts-builder"
+          sha256sum "$BUILDER_FILENAME" > "$BUILDER_FILENAME.sha256"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            ${{ runner.temp }}/stunts-builder/${{ matrix.filename }}
+            ${{ runner.temp }}/stunts-builder/${{ matrix.filename }}.sha256

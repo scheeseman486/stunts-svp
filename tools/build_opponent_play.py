@@ -188,7 +188,8 @@ def prepare(smooth=True, selectable=True, cockpit=True, details=True, vehicle_fa
             stamp=folder/'signature'
             if stamp.exists()and stamp.read_text()==signature:continue
             env=dict(os.environ,STUNTS_ROOT=str(ROOT),STUNTS_SNAPSHOT=str(folder/'initial.json'),SDL_VIDEODRIVER='restunts-invalid-driver',SDL_AUDIODRIVER='restunts-invalid-driver')
-            run(['gdb','-nx','--batch','-ex','set startup-with-shell off','-ex','set debuginfod enabled off','-ex','break update_gamestate','-ex','run','-ex','source tools/simulation_snapshot_gdb.py','--args',ROOT/'.cache/tooling/restunts-debug/repldump','--data-dir',DRIVE,path,'1'],folder/'snapshot.log',env=env,timeout=60)
+            from typed_replay import replay_snapshot_command
+            run(replay_snapshot_command(DRIVE,path),folder/'snapshot.log',env=env,timeout=60)
             stamp.write_text(signature)
     catalog.OUT=CAT
     catalog.initialization(tracks,cars)

@@ -111,7 +111,7 @@ static int remove_entry(const char *path, const struct stat *info, int type,
 }
 
 static int start_builder(const char *work, const char *self,
-                         const char *input, const char *output, const char *region)
+                         const char *input, const char *output, const char *region, int gui)
 {
     if (signal(SIGINT, forward_signal) == SIG_ERR ||
         signal(SIGTERM, forward_signal) == SIG_ERR)
@@ -131,17 +131,35 @@ static int start_builder(const char *work, const char *self,
         snprintf(loader, sizeof(loader), "%s/usr/lib/ld-linux-x86-64.so.2", work);
         snprintf(python, sizeof(python), "%s/usr/bin/python3", work);
         snprintf(bootstrap, sizeof(bootstrap), "%s/rom_builder_bootstrap.py", work);
+        const char *desktop[] = {"DISPLAY", "XAUTHORITY", "HOME", "XDG_RUNTIME_DIR", "TMPDIR"};
+        char *saved[sizeof(desktop) / sizeof(*desktop)] = {0};
+        if (gui) {
+            for (size_t i = 0; i < sizeof(desktop) / sizeof(*desktop); ++i) {
+                const char *value = getenv(desktop[i]);
+                if (value && !(saved[i] = strdup(value)))
+                    _exit(1);
+            }
+        }
         if (clearenv() ||
             setenv("PATH", bin, 1) || setenv("PYTHONHOME", prefix, 1) ||
             setenv("LD_LIBRARY_PATH", library, 1) || setenv("LC_ALL", "C", 1) ||
             setenv("HOME", work, 1) || setenv("TMPDIR", work, 1) ||
-            setenv("PYTHONDONTWRITEBYTECODE", "1", 1) ||
+            setenv("PYTHONDONTWRITEBYTECODE", "1", 1) || setenv("PYTHONUTF8", "1", 1) ||
             setenv("OMP_NUM_THREADS", "1", 1) || setenv("OPENBLAS_NUM_THREADS", "1", 1)) {
             perror("Preparing bundled build environment");
             _exit(1);
         }
-        execl(loader, loader, "--inhibit-cache", python, bootstrap, work, self,
-              input, output, region, (char *)NULL);
+        if (gui) {
+            for (size_t i = 0; i < sizeof(desktop) / sizeof(*desktop); ++i) {
+                if (saved[i] && setenv(desktop[i], saved[i], 1))
+                    _exit(1);
+                free(saved[i]);
+            }
+            execl(loader, loader, "--inhibit-cache", python, bootstrap, work, self, "--gui", (char *)NULL);
+        } else {
+            execl(loader, loader, "--inhibit-cache", python, bootstrap, work, self,
+                  input, output, region, (char *)NULL);
+        }
         perror("Starting bundled Python");
         _exit(1);
     }
@@ -161,6 +179,9 @@ static int start_builder(const char *work, const char *self,
 static void usage(void)
 {
     puts("Usage: stunts-rom-builder [--region auto|ntsc-u|pal|ntsc-j] <Stunts files> [output.bin]");
+#ifdef STUNTS_APPIMAGE
+    puts("Run without arguments or with --gui to open the graphical builder.");
+#endif
     puts("When you select a floppy image, the builder checks its folder for the other disks.");
 }
 
@@ -169,11 +190,19 @@ int main(int argc, char **argv)
     const struct option options[] = {
         {"region", required_argument, NULL, 'r'},
         {"help", no_argument, NULL, 'h'},
+#ifdef STUNTS_APPIMAGE
+        {"gui", no_argument, NULL, 'g'},
+#endif
         {NULL, 0, NULL, 0}
     };
     const char *region = "auto";
+#ifdef STUNTS_APPIMAGE
+    int gui = argc == 1 || (argc == 2 && !strcmp(argv[1], "--gui"));
+#else
+    int gui = 0;
+#endif
     int option;
-    while ((option = getopt_long(argc, argv, "h", options, NULL)) != -1) {
+    while (!gui && (option = getopt_long(argc, argv, "h", options, NULL)) != -1) {
         if (option == 'h') {
             usage();
             return 0;
@@ -184,7 +213,7 @@ int main(int argc, char **argv)
         }
         region = optarg;
     }
-    if (argc - optind < 1 || argc - optind > 2) {
+    if (!gui && (argc - optind < 1 || argc - optind > 2)) {
         usage();
         return 2;
     }
@@ -213,9 +242,9 @@ int main(int argc, char **argv)
     }
     int result = 1;
     if (unpack_bootstrap(self, work) == 0)
-        result = start_builder(work, self, argv[optind],
+        result = start_builder(work, self, gui ? NULL : argv[optind],
                                argc - optind == 2 ? argv[optind + 1] : "stunts-svp-h40-menus.bin",
-                               region);
+                               region, gui);
     else
         fputs("Could not unpack the bundled Python runtime. Check the executable and available disk space.\n",
               stderr);

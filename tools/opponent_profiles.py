@@ -10,6 +10,7 @@ from project_paths import ROOT,GENERATED
 from build_resources import apply
 from inspect_assets import resources
 from oracle import generated
+from typed_replay import replay_snapshot_command
 OUT=GENERATED/'opponent-profiles'
 DRIVE=ROOT/'work/opponent-play/drive'
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -29,12 +30,13 @@ def snapshot(opponent,track,car):
     name=f'O{opponent}T{track}C{car:02d}';folder=OUT/'catalog'/name;folder.mkdir(parents=True,exist_ok=True)
     base=(DRIVE/f'T{track}C{car:02d}.RPL').read_bytes();rpl=bytearray(base);rpl[6]=opponent
     path=DRIVE/(name+'.RPL');path.write_bytes(rpl)
-    dependencies=['tools/simulation_snapshot_gdb.py','generated/simulation/schema.json','.cache/tooling/restunts-debug/repldump']
-    signature=hashlib.sha256(bytes(rpl)+b''.join((ROOT/n).read_bytes()for n in dependencies)+(DRIVE/f'OPP{opponent}.PRE').read_bytes()).hexdigest()
+    dependencies=[ROOT/'tools/simulation_snapshot_gdb.py',ROOT/'generated/simulation/schema.json',
+                  Path(os.environ.get('STUNTS_TYPED_REPLDUMP', ROOT/'.cache/tooling/restunts-debug/repldump'))]
+    signature=hashlib.sha256(bytes(rpl)+b''.join(n.read_bytes()for n in dependencies)+(DRIVE/f'OPP{opponent}.PRE').read_bytes()).hexdigest()
     stamp=folder/'signature';dest=folder/'initial.json'
     if dest.exists()and stamp.exists()and stamp.read_text()==signature:return dest
     env=dict(os.environ,STUNTS_ROOT=str(ROOT),STUNTS_SNAPSHOT=str(dest),SDL_VIDEODRIVER='restunts-invalid-driver',SDL_AUDIODRIVER='restunts-invalid-driver')
-    command=['gdb','-nx','--batch','-ex','set startup-with-shell off','-ex','set debuginfod enabled off','-ex','break update_gamestate','-ex','run','-ex','source tools/simulation_snapshot_gdb.py','--args',ROOT/'.cache/tooling/restunts-debug/repldump','--data-dir',DRIVE,path,'1']
+    command=replay_snapshot_command(DRIVE,path)
     with(folder/'snapshot.log').open('w')as log:subprocess.run(list(map(str,command)),cwd=ROOT,env=env,stdout=log,stderr=log,check=True,timeout=60)
     stamp.write_text(signature);return dest
 

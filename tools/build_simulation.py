@@ -18,6 +18,7 @@ def main():
     assert_disposable_build()
     parser = argparse.ArgumentParser()
     parser.add_argument("--bootstrap", action="store_true")
+    parser.add_argument("--elf-only", action="store_true")
     parser.add_argument("--fast-divide", action="store_true")
     parser.add_argument("--fast-math", action="store_true")
     parser.add_argument("--half-rate-particles", action="store_true")
@@ -218,6 +219,12 @@ def main():
             1, "-Wl,--wrap=legacy_u32_div_or_zero,--wrap=legacy_s32_div_or_zero"
         )
     subprocess.run(command, cwd=ROOT, check=True)
+    symbols = subprocess.check_output(
+        [PREFIX + "nm", "-S", str(BUILD / "simulation.elf")], text=True
+    )
+    (BUILD / "symbols.txt").write_text(symbols)
+    if args.elf_only:
+        return
     subprocess.run(
         [
             PREFIX + "objcopy",
@@ -228,10 +235,6 @@ def main():
         ],
         check=True,
     )
-    symbols = subprocess.check_output(
-        [PREFIX + "nm", "-S", str(BUILD / "simulation.elf")], text=True
-    )
-    (BUILD / "symbols.txt").write_text(symbols)
     sym = {
         p[-1]: int(p[0], 16)
         for line in symbols.splitlines()

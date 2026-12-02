@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the standalone ROM builder from the release sources and DOS media on Linux."""
+"""Build the standalone ROM builder from the release sources on Linux."""
 import argparse
 import json
 import os
@@ -10,13 +10,15 @@ import tempfile
 
 from build_resources import apply
 from h40_accepted_music import write as write_music
+from h40_intro_studio_assets import compile_trace
 from package_rom_builder import copy
 from prepare_music import convert, original
-from project_paths import NATIVE_DEBUG, RELEASE_INPUTS, ROOT
+from project_paths import NATIVE_DEBUG, RELEASE_INPUTS, ROOT, SIMULATION, TOOLING
 from rom_builder import DRIVE, prepare
 from rom_builder_art import RESULTS
 from rom_builder_inputs import sha256
 from setup_simulation import build_native, run
+from typed_replay import install_snapshot_source
 
 
 def prepare_release(source, *, prime_menu=False):
@@ -65,6 +67,26 @@ def prepare_release(source, *, prime_menu=False):
         run([sys.executable, 'tools/build_h40_menu_base.py', '--output', 'build/menu/h40-base'], env=env)
 
 
+def prepare_builder(platform):
+    run([sys.executable, 'tools/setup.py', '--builder-only'])
+    (ROOT / 'build/simulation').mkdir(parents=True)
+    SIMULATION.mkdir(parents=True)
+    run([sys.executable, 'tools/build_simulation.py', '--bootstrap', '--int16',
+         '--opt', '2', '--fast-divide', '--fast-math', '--elf-only'])
+    run(['gdb', '-nx', '--batch', '-ex', 'set debuginfod enabled off',
+         '-ex', 'source tools/simulation_schema_gdb.py', 'build/simulation/simulation.elf'],
+        env=dict(os.environ, STUNTS_ROOT=str(ROOT)))
+    with install_snapshot_source():
+        if platform == 'windows':
+            from prepare_windows_builder import build_windows_helpers
+            build_windows_helpers()
+        else:
+            build_native('repldump', 'stunts_adlib_reference')
+            trace = TOOLING / 'rom-builder/intro-studio-trace'
+            trace.parent.mkdir(parents=True, exist_ok=True)
+            compile_trace(trace)
+
+
 def stage_release_source(project):
     manifest = ROOT / 'tools/release_staging/sources.txt'
     for name in manifest.read_text().splitlines():
@@ -82,23 +104,25 @@ def stage_release_source(project):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--dos', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--platform', choices=('linux', 'windows'), default='linux')
+    parser.add_argument('--platform', choices=('linux', 'windows', 'appimage'), default='linux')
     parser.add_argument('--work-tree', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     apply()
-    source, output = args.dos.resolve(strict=True), args.output.resolve()
+    if args.platform == 'appimage' and args.work_tree is None:
+        from package_linux_appimage import check_host
+        check_host()
+    output = args.output.resolve()
     if args.work_tree is not None:
-        prepare_release(source, prime_menu=True)
-        run([sys.executable, 'tools/package_rom_builder.py', '--prepared', '--dos', source,
+        prepare_builder(args.platform)
+        run([sys.executable, 'tools/package_rom_builder.py',
              '--output', output, '--platform', args.platform])
         return
     with tempfile.TemporaryDirectory(prefix='stunts-builder-source-') as directory:
         project = Path(directory)
         stage_release_source(project)
         subprocess_args = [sys.executable, project / 'tools/build_release_builder.py',
-                           '--dos', source, '--output', output, '--work-tree', project,
+                           '--output', output, '--work-tree', project,
                            '--platform', args.platform]
         run(subprocess_args)
 

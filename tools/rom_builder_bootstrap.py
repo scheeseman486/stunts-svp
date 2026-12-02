@@ -63,6 +63,10 @@ def main(workspace, payload, source, output, region):
         relocate(workspace, settings)
     project = workspace / 'project'
     env = os.environ.copy()
+    if 'python_packages' in settings:
+        env['PYTHONPATH'] = str(workspace / settings['python_packages'])
+    env['STUNTS_TYPED_REPLDUMP'] = str(workspace / settings['repldump'])
+    env['STUNTS_MUSIC_REFERENCE'] = str(workspace / settings['music_reference'])
     if 'm68k_prefix' in settings:
         env['M68K_PREFIX'] = str(workspace / settings['m68k_prefix'])
     subprocess.run([workspace / settings['python'], project / 'tools/rom_builder.py',
@@ -73,19 +77,27 @@ def main(workspace, payload, source, output, region):
 
 
 def launch_gui(workspace, payload):
-    from ctypes import windll
+    from contextlib import nullcontext
 
     try:
         unpack(payload, workspace, component='gui')
         gui = workspace / 'gui'
-        os.environ['TCL_LIBRARY'] = str(gui / 'tcl/tcl8.6')
-        os.environ['TK_LIBRARY'] = str(gui / 'tcl/tk8.6')
+        windows = os.name == 'nt'
+        if not windows:
+            os.environ['FONTCONFIG_FILE'] = str(gui / 'fonts.conf')
+            os.environ['XDG_CACHE_HOME'] = str(workspace / 'cache')
+        os.environ['TCL_LIBRARY'] = str(gui / ('tcl/tcl8.6' if windows else 'tcl/tcl'))
+        os.environ['TK_LIBRARY'] = str(gui / ('tcl/tk8.6' if windows else 'tcl/tk'))
         sys.path.insert(0, str(gui))
-        with os.add_dll_directory(gui):
+        with os.add_dll_directory(gui) if windows else nullcontext():
             from rom_builder_gui import main as gui_main
             gui_main(['--builder', str(payload)])
     except Exception as error:
-        windll.user32.MessageBoxW(None, str(error), 'Stunts SVP ROM Builder', 0x10)
+        if os.name == 'nt':
+            from ctypes import windll
+            windll.user32.MessageBoxW(None, str(error), 'Stunts SVP ROM Builder', 0x10)
+        else:
+            print(f'Could not open the Stunts SVP ROM Builder: {error}', file=sys.stderr)
         return 1
     return 0
 

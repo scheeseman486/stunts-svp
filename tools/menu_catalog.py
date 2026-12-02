@@ -93,6 +93,7 @@ def inventory():
 
 
 def snapshot(pair):
+    from typed_replay import replay_snapshot_command
     t, c = pair
     name = f"T{t}C{c:02d}"
     directory = OUT / name
@@ -114,35 +115,16 @@ def snapshot(pair):
         SDL_AUDIODRIVER="restunts-invalid-driver",
     )
     run(
-        [
-            "gdb",
-            "-nx",
-            "--batch",
-            "-ex",
-            "set startup-with-shell off",
-            "-ex",
-            "set debuginfod enabled off",
-            "-ex",
-            "break update_gamestate",
-            "-ex",
-            "run",
-            "-ex",
-            "source tools/simulation_snapshot_gdb.py",
-            "--args",
-            ROOT / ".cache/tooling/restunts-debug/repldump",
-            "--data-dir",
-            DRIVE,
-            DRIVE / (name + ".RPL"),
-            "1",
-        ],
+        replay_snapshot_command(DRIVE, DRIVE / (name + ".RPL")),
         directory / "snapshot.log",
         env=env,
         timeout=60,
     )
     assert path.exists()
+    env.pop("STUNTS_SNAPSHOT")
     run(
         [
-            ROOT / ".cache/tooling/restunts-debug/repldump",
+            os.environ.get("STUNTS_TYPED_REPLDUMP", ROOT / ".cache/tooling/restunts-debug/repldump"),
             "--data-dir",
             DRIVE,
             DRIVE / (name + ".RPL"),

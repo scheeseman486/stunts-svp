@@ -76,6 +76,9 @@ def main():
     try:
         check_layout()
         prepare(args.source, args.repldump)
+        if 'STUNTS_TYPED_REPLDUMP' in os.environ:
+            from rom_builder_prepare import prepare_runtime
+            prepare_runtime(DRIVE)
         output, rom = build_rom()
         if args.region != 'auto':
             report = json.loads(output.with_name('build.json').read_text())

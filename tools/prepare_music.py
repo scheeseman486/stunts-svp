@@ -26,9 +26,13 @@ def reference_current():
 
 def original():
  m=parser();GEN.mkdir(parents=True,exist_ok=True);OUT.mkdir(parents=True,exist_ok=True);EVIDENCE.mkdir(parents=True,exist_ok=True)
- exe=OUT/'adlib-reference';native=ROOT/'.cache/tooling/restunts-debug';assert(native/'libnuked-opl2.so').exists()
- originals=ROOT/'third_party/restunts-bb11/src/restunts/c/audio'
- run(['cc','-O2','-fwrapv','-ffunction-sections','-fdata-sections','-DRESTUNTS_SDL3','-Ithird_party/restunts-bb11/src/restunts/c','-Ithird_party/restunts-bb11/third_party/nuked-opl2-lite','tools/music_adlib_reference.c',*[originals/(n+'.c')for n in ['audio_engine','audio_context','audio_channels','audio_sequence']],'-Wl,--gc-sections','-lSDL3',native/'libnuked-opl2.so','-Wl,-rpath,'+str(native),'-lm','-o',exe])
+ bundled=os.environ.get('STUNTS_MUSIC_REFERENCE')
+ if bundled:
+  exe=Path(bundled)
+ else:
+  exe=OUT/'adlib-reference';native=ROOT/'.cache/tooling/restunts-debug';assert(native/'libnuked-opl2.so').exists()
+  originals=ROOT/'third_party/restunts-bb11/src/restunts/c/audio'
+  run(['cc','-O2','-fwrapv','-ffunction-sections','-fdata-sections','-DRESTUNTS_SDL3','-Ithird_party/restunts-bb11/src/restunts/c','-Ithird_party/restunts-bb11/third_party/nuked-opl2-lite','tools/music_adlib_reference.c',*[originals/(n+'.c')for n in ['audio_engine','audio_context','audio_channels','audio_sequence']],'-Wl,--gc-sections','-lSDL3',native/'libnuked-opl2.so','-Wl,-rpath,'+str(native),'-lm','-o',exe])
  result=[]
  with zipfile.ZipFile(ROOT/'DOS/STUNTS11.zip')as z:
   bank=m.resources(z.read('ADSKIDMS.VCE'))
@@ -53,7 +57,9 @@ def original():
    ticks=round(info['duration_seconds']*100);env=dict(os.environ,SDL_AUDIODRIVER='dummy',RESTUNTS_AUDIO_TRACE=str(GEN/(song+'.opl')))
    run([exe,fixture,ticks,GEN/(song+'-adlib.pcm'),GEN/(song+'.voices')],env=env)
    result.append(dict(id=song,ticks=ticks,seconds=ticks/100,source_seconds=info['duration_seconds'],source_bytes=len(z.read('SKID'+song+'.KMS')),voice_offsets={str(v):k[6:]for k,v in offsets.items()if k.startswith('voice:')}))
- (GEN/'original.json').write_text(json.dumps(result,indent=2)+'\n');(GEN/'original-inputs.json').write_text(json.dumps(reference_inputs(),indent=2)+'\n');return result
+ (GEN/'original.json').write_text(json.dumps(result,indent=2)+'\n')
+ if not bundled:(GEN/'original-inputs.json').write_text(json.dumps(reference_inputs(),indent=2)+'\n')
+ return result
 if __name__=='__main__':apply();original()
 
 def convert(profile=None,destination=None,mix_profile=None):

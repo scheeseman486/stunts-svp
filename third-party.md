@@ -5,8 +5,8 @@ Third-party code and material retain their own terms, including when copied,
 adapted, or linked into the project. Users build the ROM locally from their own
 DOS installation or floppy images. The project will not publish a prebuilt ROM.
 The GitHub source staging tree includes artwork deltas and project additions.
-Packaging fetches the pinned upstream code and regenerates derived data from
-the supplied DOS files. Rights to DOS-derived material are separate from the
+Packaging fetches the pinned upstream tools. The executable derives data from
+users’ DOS files when they build the ROM. Rights to DOS-derived material are separate from the
 license on Stunts SVP code.
 
 This inventory covers the standalone Linux x86-64 ROM builder with SHA-256
@@ -25,7 +25,7 @@ Use the pinned revisions below to reproduce the build.
 | --- | --- | --- |
 | CommonLoon102/restunts-bb11 (Chocolate Stunts) | [Pinned revision `a6df00b9fc0c9b24ea5330ab301a183099c018ce`](https://github.com/CommonLoon102/restunts-bb11/commit/a6df00b9fc0c9b24ea5330ab301a183099c018ce). The builder includes the C tree and CMake file. The ROM compiles selected simulation code through the [Stunts SVP alignment and runtime overlay](tools/build_aligned_simulation.py). The same revision supplies the [headless replay dumper](https://github.com/CommonLoon102/restunts-bb11/blob/a6df00b9fc0c9b24ea5330ab301a183099c018ce/src/restunts/repldump/repldump.c) and the objects used by the builder's intro trace utility. | License review at this revision found component-specific notices. The upstream [third-party notices](https://raw.githubusercontent.com/CommonLoon102/restunts-bb11/a6df00b9fc0c9b24ea5330ab301a183099c018ce/THIRD-PARTY-NOTICES.txt) document specific components. Permission to redistribute the recovered Stunts code and its adaptations remains unresolved. |
 | 4d-stunts/restunts | [Pinned revision `5c38f258f482e7d28f1ccce73da8992dccbbee89`](https://github.com/4d-stunts/restunts/commit/5c38f258f482e7d28f1ccce73da8992dccbbee89). The builder includes [`seg003.asm`](https://github.com/4d-stunts/restunts/blob/5c38f258f482e7d28f1ccce73da8992dccbbee89/src/restunts/asm/seg003.asm) as a reference for the [perimeter-fence converter](tools/perimeter_fence.py). | Redistribution terms for this file remain unverified. |
-| Nuked OPL2 Lite | Nuke.YKT, [revision `f3209b087da9117a5cd0e6db2fb8bea4df4e181a`](https://github.com/nukeykt/Nuked-OPL2-Lite/tree/f3209b087da9117a5cd0e6db2fb8bea4df4e181a). The ReStunts copy was used in [development-time audio reference generation](tools/prepare_music.py). The builder carries the converted music streams. | GNU LGPL v2.1 or later, as documented in the [ReStunts component notice](https://raw.githubusercontent.com/CommonLoon102/restunts-bb11/a6df00b9fc0c9b24ea5330ab301a183099c018ce/THIRD-PARTY-NOTICES.txt). |
+| Nuked OPL2 Lite | Nuke.YKT, [revision `f3209b087da9117a5cd0e6db2fb8bea4df4e181a`](https://github.com/nukeykt/Nuked-OPL2-Lite/tree/f3209b087da9117a5cd0e6db2fb8bea4df4e181a). The builder includes the ReStunts copy as a shared library for [converting the supplied DOS music](tools/prepare_music.py) during ROM creation. | GNU LGPL v2.1 or later, as documented in the [ReStunts component notice](https://raw.githubusercontent.com/CommonLoon102/restunts-bb11/a6df00b9fc0c9b24ea5330ab301a183099c018ce/THIRD-PARTY-NOTICES.txt). |
 
 ## Bundled build tools
 
@@ -148,6 +148,25 @@ come from the upstream installer. [Windows toolchain recipe](tools/prepare_windo
 | Node.js 22.15.0 Windows executable | [Node.js source and notices](https://github.com/nodejs/node/tree/v22.15.0) | MIT with bundled notices |
 | SDL 3.4.0 MinGW runtime | [SDL source](https://github.com/libsdl-org/SDL/tree/release-3.4.0) | Zlib |
 | MinGW runtime libraries | [MinGW-w64 runtime](https://www.mingw-w64.org/), [GNU libiconv](https://www.gnu.org/software/libiconv/), [GCC runtime source](https://gcc.gnu.org/) | Component-specific notices and runtime exceptions |
+
+## Linux AppImage packaging
+
+The AppImage wraps the standalone Linux builder using the
+[AppImage Type 2 runtime, release 20251108](https://github.com/AppImage/type2-runtime/tree/20251108),
+including its libfuse dependency. The runtime's
+[license and component notices](https://github.com/AppImage/type2-runtime/blob/20251108/LICENSE)
+cover this layer. [appimagetool 1.9.1](https://github.com/AppImage/appimagetool/tree/1.9.1)
+is used on the packaging host.
+
+The Ubuntu 24.04 AppImage build uses the distribution C runtime, Python and
+Tcl/Tk, [NumPy 2.2.6](https://github.com/numpy/numpy/tree/v2.2.6),
+[Pillow 13.0.0](https://github.com/python-pillow/Pillow/tree/13.0.0) and
+[SDL 3.4.0](https://github.com/libsdl-org/SDL/tree/release-3.4.0), and
+[zlib-ng 2.3.3](https://github.com/zlib-ng/zlib-ng/tree/2.3.3), under the zlib license.
+The bundled upstream [Node.js 22.15.0](https://github.com/nodejs/node/tree/v22.15.0)
+binary uses the [Node.js and bundled dependency licenses](https://github.com/nodejs/node/blob/v22.15.0/LICENSE).
+The exact build inputs are in `tools/appimage-build.Dockerfile` and
+`tools/linux_appimage_dependencies.json`.
 
 ## Standalone builder redistribution
 

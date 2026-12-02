@@ -87,18 +87,22 @@ To build from the Windows command line, run this in PowerShell.
 .\stunts-rom-builder.exe "C:\Games\Stunts" stunts-svp.bin
 ```
 
-On Linux x86-64, make the downloaded builder executable first.
+On Linux x86-64, make the AppImage executable and open it to use the bundled
+GUI. Pass your Stunts files and an output path to use the command line.
 
 ```sh
-chmod +x ./stunts-rom-builder-linux-x86_64
-./stunts-rom-builder-linux-x86_64 "/path/to/Stunts disk images" stunts-svp.bin
+chmod +x ./stunts-rom-builder-x86_64.AppImage
+./stunts-rom-builder-x86_64.AppImage
+./stunts-rom-builder-x86_64.AppImage "/path/to/Stunts disk images" stunts-svp.bin
 ```
+
+If FUSE is unavailable, use `--appimage-extract-and-run` as the first argument.
 
 Use `--region pal`, `--region ntsc-u`, or `--region ntsc-j` to target a
 specific console region. For example, build the Japanese NTSC ROM with:
 
 ```sh
-./stunts-rom-builder-linux-x86_64 --region ntsc-j "/path/to/Stunts disk images" stunts-svp-j.bin
+./stunts-rom-builder-x86_64.AppImage --region ntsc-j "/path/to/Stunts disk images" stunts-svp-j.bin
 ```
 
 PAL and NTSC-J use the Mega Drive boot logo. NTSC-U uses the Genesis boot
@@ -111,13 +115,6 @@ disks are in the same folder. The builder finds the other images there and
 identifies game resources by SHA-256. The downloaded builder runs offline and
 carries its compiler and runtime dependencies.
 
-On Linux, you can open the optional GUI with a Python installation that
-includes Tkinter.
-
-```sh
-python3 tools/rom_builder_gui.py --builder ./stunts-rom-builder-linux-x86_64
-```
-
 Choose the game files, **ROM region**, and destination, then select **Build ROM**.
 Expand **Console output** to follow the build log.
 
@@ -129,17 +126,31 @@ the pose and instrument data needed by the ROM compiler.
 
 
 Packaging the Linux executable requires a glibc-based x86-64 Linux machine
-with Python 3.12 or later, NumPy, Pillow 13.0.0 with zlib-ng, Node.js, Git,
-GNU make, GCC with
-static libc development files, GNU binutils, GDB with Python support,
-CMake, Ninja, Rust and Cargo, patchelf, pkg-config, and SDL3 3.4 or later
-with development headers. It uses your DOS files and needs internet access
-to fetch pinned build dependencies.
+with Python 3.12 or later, NumPy, Pillow 13.0.0 with zlib-ng, the upstream Node.js 22.15.0 binary, Git,
+GNU make, GCC with static libc development files, GNU binutils, GDB with
+Python support, CMake, Ninja, Rust and Cargo, patchelf, pkg-config, and SDL3 3.4 or later
+with development headers. Packaging fetches pinned build dependencies.
+Supply original Stunts files when you run the finished builder.
 
 ```sh
 python3 tools/build_release_builder.py \
-  --dos "/path/to/Stunts disk images" \
   --output ./stunts-rom-builder-linux-x86_64
+```
+
+To package the Linux AppImage, use the Ubuntu 24.04 packaging environment
+defined in `tools/appimage-build.Dockerfile`. It installs the required host
+tools and supplies the runtime libraries bundled into the AppImage.
+
+```sh
+cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+docker build --target appimage -t stunts-svp-appimage:noble \
+  -f tools/appimage-build.Dockerfile tools
+docker run --rm --cpuset-cpus "$cpu" --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=$PWD,target=/source,readonly" \
+  --mount "type=bind,source=$PWD,target=/out" \
+  -w /source stunts-svp-appimage:noble \
+  python3 tools/build_release_builder.py --platform appimage \
+    --output /out/stunts-rom-builder-x86_64.AppImage
 ```
 
 To cross-package the Windows x64 executable on Linux, install the x86-64
@@ -148,9 +159,18 @@ MinGW-w64 C and C++ toolchain, 7-Zip, `msiextract` from msitools, and the Rust
 
 ```sh
 python3 tools/build_release_builder.py --platform windows \
-  --dos "/path/to/Stunts disk images" \
   --output ./stunts-rom-builder.exe
 ```
+
+#### Package both builders with GitHub Actions
+
+The [Package ROM builders workflow](.github/workflows/build-builders.yml)
+builds the Linux x86-64 AppImage and Windows x64 executable in separate jobs.
+
+Open **Actions → Package ROM builders → Run workflow**. Each job produces
+a downloadable executable and its SHA-256 checksum. The jobs use the
+public checkout and pinned tool dependencies. Players supply their own original
+Stunts files when using either executable to create a ROM.
 
 ## Source and licenses
 
