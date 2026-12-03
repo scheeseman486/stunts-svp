@@ -3,8 +3,8 @@ org 0000
 transform:
     ld ext6, f800
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld r4, 10
     ld x, 0011
 config:
@@ -172,8 +172,8 @@ org 0100
 faces:
     ld ext6, f800
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld r4, 10
     ld x, 000c
 face_config:

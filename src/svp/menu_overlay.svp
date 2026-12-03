@@ -2,7 +2,7 @@
 # Distinct cache IDs prevent stale IRAM across the ownership handoff.
 org 3000
 menu_overlay:
-    ld st, 0020
+    ld st, 0060
     ld ext6, f9e0
     ld ext6, 0818
     ld -, ext1

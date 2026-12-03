@@ -7,8 +7,8 @@ matrix_next:
     addi 0a
     ld ext6, a
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld r4, 10
     ld x, 000a
 inputs:

@@ -12,7 +12,7 @@ block_wait:
     ld B[00], a
     andi a, 0040
     bra z=0, 0500
-    ld st, 0020
+    ld st, 0060
     ld ext6, fc10
     ld ext6, 0818
     ld -, ext1

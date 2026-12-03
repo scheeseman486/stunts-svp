@@ -307,7 +307,7 @@ vehicle_geometry_select:
     ld B[fd], a
     bra always, 04c0
 vehicle_geometry_resume:
-    ld st, 0020
+    ld st, 0060
     ld r4, f9
     ld x, (r4)
     ld r4, fa

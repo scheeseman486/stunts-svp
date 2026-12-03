@@ -4,7 +4,7 @@
 # tile stage DC00..DFFF. No editor live cache is overwritten.
 org 0280
 editor_service:
-    ld st, 0020
+    ld st, 0060
     ld ext7, 0000
     ld ext6, f9e0
     ld ext6, 0818

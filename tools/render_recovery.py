@@ -99,7 +99,7 @@ def matrix(text):
 '''
     text=change(text,constants,'')
     text=change(text,'matrix_next:\n','''matrix_entry:
-    ld st, 0020
+    ld st, 0060
     ld ext7, 0000
 '''+constants+'''    ld a, 0000
     ld B[33], a

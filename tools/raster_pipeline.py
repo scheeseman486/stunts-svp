@@ -148,19 +148,19 @@ def scenery_rows(text):
     andi 01
     addi 5c
     ld r2, a
-    ld st, 0021
+    ld st, 0061
 trap_row:
 """, 1)
     start = text.index("advance_edges:\n")
     end = text.index("segment_done:\n", start)
     text = text[:start] + text[start:end].replace("(r4+)", "(r4+!)") + text[end:]
-    text = text.replace("segment_done:\n", "segment_done:\n    ld st, 0020\n", 1)
+    text = text.replace("segment_done:\n", "segment_done:\n    ld st, 0060\n", 1)
     top = "    ld B[40], a\n    ld x, a\n"
     assert text.count(top) == 1
     text = text.replace(top, top + "    andi 01\n    addi 5c\n    ld r2, a\n", 1)
     segment = "    ld B[41], a\n    bra always, @trap_row\nedge_init:\n"
     assert text.count(segment) == 1
-    text = text.replace(segment, "    ld B[41], a\n    ld st, 0021\n    bra always, @trap_row\nedge_init:\n", 1)
+    text = text.replace(segment, "    ld B[41], a\n    ld st, 0061\n    bra always, @trap_row\nedge_init:\n", 1)
     # Keep the current Y while comparing both extrema, and skip the next X
     # with one pointer load rather than reloading Y and incrementing by hand.
     text = text.replace("find_top:\n    ld a, (r5+)\n", "find_top:\n    ld a, (r5+)\n    ld y, a\n", 1)

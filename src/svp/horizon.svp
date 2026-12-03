@@ -5,12 +5,12 @@
 # Output D800..E000 is persistent across geometry/sort/raster, until pattern DMA.
 org 0000
 horizon_transform:
-    ld st, 0020
+    ld st, 0060
     ld r4, 00
     ld a, (r4)
     andi a, 0800
     bra z=0, @edge_begin
-    ld st, 0020
+    ld st, 0060
     ld ext7, 0000
     ld ext6, f9e1
     ld ext6, 0818
@@ -128,7 +128,7 @@ horizon_copy_end:
 edge_begin:
     dw 08f0
     dw 0000 # clear AL before integer arithmetic
-    ld st, 0020
+    ld st, 0060
     ld ext7, 0000
     ld r4, 00
     ld a, (r4)

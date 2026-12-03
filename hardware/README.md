@@ -22,3 +22,16 @@ python3 tools/build_resources.py -- python3 hardware/svp-probe/build.py \
 ```
 
 Each output in `build/svp-port-probe/` starts red. Green means both port writes reached the correct DRAM words and no premature mailbox reply occurred. Yellow means PM4 confirmed execution but a tested port or the mailbox failed. Persistent red means the host never saw the PM4 completion marker. Cold-load each diagnostic separately. The words starting at 68000 address 0xFF0010 are PM2 output, PM3 output, the PM4 completion marker and the raw mailbox status.
+
+## Production ROM on the stock SVP logic
+
+The game enables both programmable-memory port groups before configuring a port. Its geometry, menu and raster programs use status value 0x0060 for memory operations, or 0x0061 when the rasterizer also needs its pointer wrap mode. Status zero restores the 68000 mailbox. The release and the corrected ROM both identify the game as product 00000002. A cartridge profile must select the SVP and map the game's independent 32 KiB save RAM.
+
+The regression below loads the finished 2 MiB game ROM into a VHDL bus testbench. It releases the SVP from reset, waits for its boot acknowledgement and submits two transforms through the real dispatcher. The released 1.1-1 ROM returned zero for the first coordinate. The corrected ROM returns (8, 12, 128) for the zero input, then (11, 7, 137) for the signed input (3, −5, 9) with the overlay already resident. Both commands receive the expected acknowledgement. The test covers the processor and memory interfaces. Cartridge detection, persistence, the 68000 and VDP timing require separate tests. The November 2026 upstream fix for simultaneous mailbox writes and status reads is present in the tested MiSTer revision. The same polling test against the source associated with the June 2026 bitstream (7365a137) timed out waiting for the boot acknowledgement. It demonstrates the older core’s read-to-clear race under this polling schedule. The testbench supplies the host bus transactions, so this does not predict a hang on every console boot.
+
+With GHDL installed, run from a configured checkout and supply an unmodified copy of the MiSTer MegaDrive sources at revision `1b3f21f4dc958a3e133c40e1828ba531b87a56f9`.
+
+```sh
+python3 tools/build_resources.py -- sh hardware/svp-probe/check-game.sh \
+  /path/to/MegaDrive_MiSTer build/menu/game/h40/stunts-svp-h40-menus.bin
+```

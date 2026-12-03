@@ -3,7 +3,7 @@
 # Camera vertices E000..F1FF, packet source 0000..27FF, native raster 2800..4FFF.
 org 2000
 showroom_project:
-    ld st, 0020
+    ld st, 0060
     ld ext7, 0000
     ld ext6, f800
     ld ext6, 0818

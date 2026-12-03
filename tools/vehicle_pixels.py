@@ -203,7 +203,7 @@ pixel_sort_finish:
     ret
 org fbc0
 pixel_cache_boot:
-    ld st, 0020
+    ld st, 0060
     ld ext6, e000
     ld ext6, 0018
     ld ext4, -
@@ -474,7 +474,7 @@ pixel_load_work:
     ld B[fd], a
     bra always, 04c0
 pixel_enter_work:
-    ld st, 0020
+    ld st, 0060
     ld r4, f9
     ld x, (r4)
     ld r4, fa
@@ -499,7 +499,7 @@ pixel_restore_work:
     ld B[bf], a
     bra always, 04c0
 pixel_raster_resume:
-    ld st, 0020
+    ld st, 0060
     ld r4, f8
     ld a, (r4)
     ld pc, a
@@ -518,7 +518,7 @@ pixel_current_geometry:
 
 LOOKUP='''org 0000
 pixel_lookup_work:
-    ld st, 0020
+    ld st, 0060
     ld r4, a3
     ld a, (r4)
     ld ext6, a
@@ -609,7 +609,7 @@ pixel_lookup_no:
 # integer wheel perimeter/rim rounding and the rear-perimeter translation.
 STREAMS='''org 0070
 pixel_compare_words:
-    ld st, 0020
+    ld st, 0060
 pixel_stream_compare:
     ld a, ext2
     ld y, ext3
@@ -626,7 +626,7 @@ pixel_stream_different:
     ret
 org 0088
 pixel_copy_words:
-    ld st, 0020
+    ld st, 0060
 pixel_stream_copy:
     ld a, ext2
     ld ext3, a
@@ -1133,7 +1133,7 @@ pixel_blit_word:
     bra z=0, @pixel_blit_row
     ret
 pixel_capture_aux:
-    ld st, 0020
+    ld st, 0060
     call always, @pixel_image_pointer
     ld ext6, a
     ld ext6, 0818

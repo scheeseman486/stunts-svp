@@ -51,8 +51,8 @@ wait:
     bra z=0, 0500
     ld ext6, fc10
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld a, ext1
     ld B[08], a
     ld a, ext1
@@ -177,8 +177,8 @@ advance:
 gather:
     ld ext6, fc10
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld a, ext1
     ld B[08], a
     ld a, ext1
@@ -279,8 +279,8 @@ dwrite:
 config:
     ld ext6, fc10
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld r4, 80
 config_word:
     ld a, ext1
@@ -932,7 +932,7 @@ cached_blank:
     ret
 # Reset pending/cancelled state, clear pose masks, rebuild tombstone-free hash.
 reset_cache:
-    ld st, 0020
+    ld st, 0060
     ld ext6, e410
     ld ext6, 0818
     ld ext4, -

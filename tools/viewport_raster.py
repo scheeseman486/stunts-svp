@@ -522,8 +522,8 @@ def pack_source(original):
     text=fixed(original,dict(x=0,y=16,w=8,h=128))
     init='''    ld ext6, f930
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld a, ext1
     cmpi a, 5650
     bra z=0, @bad_viewport

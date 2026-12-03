@@ -1,4 +1,6 @@
 # Shared command dispatcher lives in cartridge ROM. Kernels overlay 2KB IRAM.
+# ST=0060 selects both programmable-memory port groups before configuration.
+# ST=0000 restores the host mailbox on EXT3.
 # High command bits: 8000 transform, 4000 faces, 2000 sort, 1000 batch, 0000 raster.
 org 0400
     ld st, 0000
@@ -185,8 +187,8 @@ org 0500
 batch:
     ld ext6, f900
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld a, ext1
     ld B[f2], a
     ld B[f3], a

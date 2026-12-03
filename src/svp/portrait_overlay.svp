@@ -2,7 +2,7 @@
 # address of a complete 1024-word overlay. B00 holds the outstanding request.
 # No DRAM buffers or cache metadata change during a switch.
 org 0500
-    ld st, 0020
+    ld st, 0060
     ld ext6, fc10
     ld ext6, 0818
     ld -, ext1

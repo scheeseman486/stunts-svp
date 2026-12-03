@@ -42,7 +42,7 @@ def install(rom,directory):
 
 CODE=r'''org ba00
 cloud_begin:
-    ld st, 0020
+    ld st, 0060
     ld ext7, 0000
     ld r4, f1
     ld a, (r4)
@@ -276,7 +276,7 @@ cloud_miss:
     ret
 
 cloud_complete:
-    ld st, 0020
+    ld st, 0060
     ld ext7, 0000
     ld r4, f0
     ld a, (r4)

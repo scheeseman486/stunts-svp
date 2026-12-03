@@ -7,8 +7,8 @@ org 0000
     ld ext4, 0001
     ld ext6, 9000
     ld ext6, 0818
+    ld st, 0060
     ld -, ext1
-    ld st, 0020
     ld a, ext1
     ld r4, 00
     cmp a, (r4)
