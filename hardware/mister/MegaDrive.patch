@@ -1,0 +1,131 @@
+diff --git a/rtl/SVP/SVP.vhd b/rtl/SVP/SVP.vhd
+index 7dee4fc..541be45 100644
+--- a/rtl/SVP/SVP.vhd
++++ b/rtl/SVP/SVP.vhd
+@@ -8,6 +8,7 @@ use IEEE.STD_LOGIC_TEXTIO.all;
+ 
+ entity SVP is
+ 	port(
++		STUNTS_PORT_MODE : in std_logic := '0';
+ 		CLK			: in std_logic;
+ 		CE				: in std_logic;
+ 		RST_N			: in std_logic;
+@@ -47,6 +48,7 @@ architecture rtl of SVP is
+ 	signal SSP_ESB 		: std_logic;
+ 	signal SSP_R_NW 		: std_logic;
+ 	signal SSP_USR01 		: std_logic_vector(1 downto 0);
++	signal RAW_ST56 : std_logic_vector(1 downto 0);
+ 	signal SSP_ST56 		: std_logic_vector(1 downto 0);
+ 	signal SSP_BL_WR 		: std_logic;
+ 	signal SSP_BL_RD 		: std_logic;
+@@ -170,7 +172,11 @@ begin
+ 	SSP_SS <= EN and not SSP_WAIT and not HALT;
+ 	SSP_USR01 <= "00";
+ 	
+-	SSP160x : entity work.SSP160x
++	-- In the Stunts memory mode, UP0 also selects PM2/PM3. ST=0 restores XST.
++    SSP_ST56(0) <= RAW_ST56(0);
++    SSP_ST56(1) <= RAW_ST56(1) or (STUNTS_PORT_MODE and RAW_ST56(0));
++
++    SSP160x : entity work.SSP160x
+ 	port map(
+ 		CLK		=> CLK,
+ 		RST_N		=> RST_N,
+@@ -187,7 +193,7 @@ begin
+ 		R_NW		=> SSP_R_NW,
+ 		
+ 		USR01		=> SSP_USR01,
+-		ST56		=> SSP_ST56,
++		ST56		=> RAW_ST56,
+ 		
+ 		BLIND_RD	=> SSP_BL_RD,
+ 		BLIND_WR	=> SSP_BL_WR
+diff --git a/rtl/cartridge.sv b/rtl/cartridge.sv
+index dc45439..bc49e22 100644
+--- a/rtl/cartridge.sv
++++ b/rtl/cartridge.sv
+@@ -192,6 +192,7 @@ always @(posedge clk_ram) begin
+ 	if(ms_boot_cs)     cart_data <= ms_boot_data;
+ 	if(ms_ram_cs)      cart_data <= sram_q;
+ 	if(fm_det_cs)      cart_data <= fm_det_data;
++	if(stunts_save_cs)  cart_data <= {8'hff,stunts_save_q};
+ 	if(md_sram_cs)     cart_data <= {sram_q,sram_q};
+ 	if(pier_prot_cs)   cart_data <= pier_prot_data;
+ 	if(pier_eeprom_cs) cart_data <= pier_eeprom_data;
+@@ -275,8 +276,26 @@ dpram_dif #(17,8,16,16) ram
+ 	.q_b(sram2_q)
+ );
+ 
+-assign save_do     = sram2_q;
+-assign save_change = sram_wren;
++// Stunts has separate 32 KiB low-byte backup RAM alongside full-size SVP DRAM.
++wire stunts_save_cs = stunts_cart && cart_cs && cart_addr[23:16] == 8'h20;
++wire stunts_save_wr = stunts_save_cs && cart_lwr;
++wire [7:0] stunts_save_q;
++wire [15:0] stunts_file_q;
++dpram_dif #(15,8,14,16) stunts_backup
++(
++    .clock(clk),
++    .address_a(cart_addr[15:1]),
++    .data_a(cart_data_wr[7:0]),
++    .wren_a(stunts_save_wr),
++    .q_a(stunts_save_q),
++    .address_b(cart_dl ? ram_rst_a[14:1] : save_addr[13:0]),
++    .data_b(cart_dl ? 16'hffff : save_di),
++    .wren_b(cart_dl || (stunts_cart && save_wr && !save_addr[14])),
++    .q_b(stunts_file_q)
++);
++
++assign save_do     = stunts_cart ? (save_addr[14] ? 16'hffff : stunts_file_q) : sram2_q;
++assign save_change = sram_wren | stunts_save_wr;
+ 
+ //---------------------- MD cart ---------------------------------------
+ 
+@@ -337,6 +356,7 @@ SVP svp
+ 	.CE(svp_ce),
+ 	.RST_N(~reset & svp_quirk),
+ 	.ENABLE(1),
++	.STUNTS_PORT_MODE(stunts_cart),
+ 
+ 	.BUS_A(cart_addr[23:1]),
+ 	.BUS_DO(svp_data),
+@@ -778,6 +798,7 @@ end
+ 
+ //---------------------- Cart detect ---------------------------------------
+ 
++reg       stunts_cart;
+ reg       sram00_quirk, fmbusy_quirk, noram_quirk, pier_quirk, svp_quirk, schan_quirk;
+ reg [3:0] eeprom_quirk;
+ reg       realtec_quirk;
+@@ -786,6 +807,7 @@ reg [3:0] chk_quirk;
+ 
+ always @(posedge clk) begin
+ 	reg [87:0] cart_id;
++	reg stunts_signature;
+ 	reg [15:0] crc = 0;
+ 	reg [15:0] crc_real = 0;
+ 	reg [31:0] realtec_id = 0;
+@@ -794,6 +816,8 @@ always @(posedge clk) begin
+ 	old_dl <= cart_dl;
+ 
+ 	if(~old_dl && cart_dl) begin
++		stunts_cart <= 0;
++		stunts_signature <= 0;
+ 		{sram00_quirk,fmbusy_quirk,noram_quirk,pier_quirk,svp_quirk,schan_quirk,eeprom_quirk,realtec_quirk,sf_quirk,chk_quirk} <= '0;
+ 		gun_type <= 0;
+ 		gun_sensor_delay <= 8'd44;
+@@ -810,7 +834,13 @@ always @(posedge clk) begin
+ 		if(cart_dl_addr == 'h186) cart_id[39:24] <= {cart_dl_data[7:0],cart_dl_data[15:8]};
+ 		if(cart_dl_addr == 'h188) cart_id[23:08] <= {cart_dl_data[7:0],cart_dl_data[15:8]};
+ 		if(cart_dl_addr == 'h18A) cart_id[07:00] <= cart_dl_data[7:0];
+-		if(cart_dl_addr == 'h18E) crc <= {cart_dl_data[7:0],cart_dl_data[15:8]};
++		if(cart_dl_addr == 'h1C8) stunts_signature <= cart_dl_data == 16'h5653; // "SV"
++        if(cart_dl_addr == 'h1CA && stunts_signature && cart_dl_data == 16'h0110 &&
++           cart_id == "GM 00000002") begin
++            stunts_cart <= 1;
++            svp_quirk <= 1;
++        end
++        if(cart_dl_addr == 'h18E) crc <= {cart_dl_data[7:0],cart_dl_data[15:8]};
+ 		if(cart_dl_addr == 'h190) begin
+ 			     if(cart_id[63:0] == "T-50446 ") eeprom_quirk <= 4'b0001;  // X24C01 John Madden Football 93
+ 			else if(cart_id[63:0] == "T-50516 ") eeprom_quirk <= 4'b0001;  // X24C01 John Madden Football 93 Championship Edition

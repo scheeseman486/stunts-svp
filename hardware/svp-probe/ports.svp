@@ -1,0 +1,24 @@
+# The host sends the status mode after clearing all result words.
+org 0400
+    ld st, 0000
+wait:
+    ld a, ext0
+    andi 02
+    bra z=1, @wait
+    ld a, ext3
+    ld st, a
+    ld ext6, 0000
+    ld ext6, 0018
+    ld ext2, -
+    ld ext2, 2468
+    ld ext6, 0001
+    ld ext6, 0018
+    ld ext3, -
+    ld ext3, 3579
+    # PM4 works independently of the status mode. Complete without touching XST.
+    ld ext6, 0002
+    ld ext6, 0018
+    ld ext4, -
+    ld ext4, 5a7e
+done:
+    bra always, @done
